@@ -2,6 +2,8 @@ import makeWASocket, {
   Browsers,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
+  isJidStatusBroadcast,
   makeCacheableSignalKeyStore,
   type WASocket,
 } from "baileys";
@@ -31,15 +33,26 @@ const RECHAZOS_PARA_PAUSAR = 3;
 /** La conexión debe llevar abierta esto para considerarla estable y reiniciar el backoff. */
 const CONEXION_ESTABLE_MS = 60_000;
 
-/** La versión de WhatsApp Web se pide una vez por hora, no en cada reconexión. */
+/**
+ * Versión de WhatsApp Web con la que se conecta el worker, una vez por hora.
+ * Primero la de web.whatsapp.com (siempre al día) y, si no se puede leer, la
+ * que publica Baileys en GitHub. Esa sola se quedó atrás el 30-nov: WhatsApp
+ * dejó de aceptar la versión vieja y las dos cuentas estuvieron 13 h en 405
+ * hasta que Baileys actualizó su archivo.
+ */
 let versionCache: { version: [number, number, number]; hasta: number } | null = null;
 async function versionWhatsApp(): Promise<[number, number, number] | undefined> {
   if (versionCache && versionCache.hasta > Date.now()) return versionCache.version;
-  const v = await fetchLatestBaileysVersion().catch(() => null);
+  const web = await fetchLatestWaWebVersion().catch(() => null);
+  // Si no pudo leerla, la función regresa la versión incluida en Baileys con `error`: no sirve.
+  const v = web && !web.error ? web : await fetchLatestBaileysVersion().catch(() => null);
   if (!v) return versionCache?.version;
   versionCache = { version: v.version as [number, number, number], hasta: Date.now() + 60 * 60_000 };
   return versionCache.version;
 }
+
+/** WhatsApp rechaza la conexión con 405 cuando la versión ya no es válida. */
+const CODIGO_VERSION_RECHAZADA = 405;
 
 /** Caché mínima de reintentos de descifrado (misma forma que NodeCache). */
 function cacheReintentos() {
@@ -129,6 +142,9 @@ export class Sesion {
         return envio ? { conversation: envio.texto } : undefined;
       },
       markOnlineOnConnect: false,
+      // El worker no usa los estados (historias) de los contactos, y uno sin
+      // confirmar provocaba cortes cada 50 min en la cuenta de Miguel.
+      shouldIgnoreJid: (jid) => isJidStatusBroadcast(jid),
       syncFullHistory: false,
       generateHighQualityLinkPreview: false,
     });
@@ -239,6 +255,8 @@ export class Sesion {
       this.abiertaDesde = null;
       const codigo = (u.lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
       const motivo = motivoCierre(u.lastDisconnect?.error);
+      // Versión rechazada: la siguiente reconexión vuelve a consultarla en vez de esperar la hora de caché.
+      if (codigo === CODIGO_VERSION_RECHAZADA) versionCache = null;
 
       // Cierre pedido por `calentar`: se reconecta de inmediato sin marcar la
       // cuenta DESCONECTADO (la app cancelaría el recibo automático y ofrecería

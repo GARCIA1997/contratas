@@ -447,6 +447,10 @@ Conexiones, desconexiones, QR generados, pausas, paros, envíos, errores y alert
 
 `worker/whatsapp/patches/baileys+7.0.0-rc14.patch` (lo aplica `patch-package` en el `npm ci`; si no aplica, el build falla). Cambia **todos** los NACK de mensajes entrantes por un ack normal: los que no se pueden descifrar (llaves faltantes u otro error, tras pedir reenvío), los `msmsg`, los que fallan al procesarse y los de remitentes ignorados. El worker no usa mensajes entrantes y un NACK deja la stanza pendiente: el servidor la reenvía en cada reconexión y corta el stream cada 50 minutos con `Stream Errored (ack)` (pasó del 19 al 20 de noviembre: un corte cada 50 min durante casi un día, hasta que se amplió el parche). En 6.7.x el parche también regresaba el ack de cada mensaje entrante que Baileys quitó en 6.7.20 ([issue #1910](https://github.com/WhiskeySockets/Baileys/issues/1910)); Baileys 7 ya lo manda. Al subir de versión de Baileys hay que revisar si sigue haciendo falta.
 
+**Versión de WhatsApp Web:** el worker la lee de `web.whatsapp.com` (`fetchLatestWaWebVersion`) y solo si falla usa la que publica Baileys en GitHub; se guarda una hora y, si WhatsApp rechaza la conexión con **405**, se vuelve a consultar en la siguiente reconexión. Con solo la de GitHub, el 30-nov las dos cuentas estuvieron ~13 h en 405 hasta que Baileys actualizó su archivo.
+
+**Estados:** el worker ignora `status@broadcast` (`shouldIgnoreJid`): no los usa y uno sin confirmar provocaba cortes cada 50 min.
+
 Se pasó de 6.7.24 a 7.0.0-rc14 (nov 2026) porque muchos mensajes llegaban como "Esperando mensaje" en el teléfono del cliente (y "no se ha sincronizado" en el del dueño): el latido registraba cientos de recibos `retry` (el teléfono no pudo descifrar y pide reenvío). Baileys 7 maneja el identificador nuevo de WhatsApp (LID), migra las sesiones y responde los reintentos desde un caché de lo recién enviado.
 
 ### Actualizar el worker
