@@ -128,7 +128,10 @@ export class Sesion {
       ...(version ? { version } : {}),
       auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) },
       logger,
-      browser: Browsers.macOS("Desktop"),
+      // "Chrome" y no "Desktop": con "Desktop" Baileys se registra como la app de
+      // escritorio vieja (Electron) y WhatsApp rechaza el código de vinculación
+      // ("No se pudo vincular el dispositivo"); el QR sí lo aceptaba.
+      browser: Browsers.macOS("Chrome"),
       connectTimeoutMs: 60_000,
       defaultQueryTimeoutMs: 120_000,
       msgRetryCounterCache: cacheReintentos(),
