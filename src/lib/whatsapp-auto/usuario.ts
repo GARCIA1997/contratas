@@ -8,17 +8,35 @@ import { LATIDO_MAX_MS } from "./reglas";
 /**
  * Lo que el usuario ve y controla de SU número en Configuración: estado,
  * enviados hoy, interruptores y pausa. No ve el historial de mensajes (eso
- * es solo del monitor) ni puede vincular, cambiar o quitar el número.
+ * es solo del monitor) ni puede cambiar o quitar el número. Sí puede
+ * vincularlo (o volver a vincularlo) con código, desde su propio celular.
  */
+
+/** Vinculaciones que el usuario puede pedir por hora: muchas seguidas son señal de riesgo. */
+export const VINCULACIONES_POR_HORA = 3;
+/** Mensajes sin ningún acuse de WhatsApp (en 24 h) a partir de los que se sugiere revincular. */
+const SIN_ACUSE_PARA_REVINCULAR = 3;
 
 export async function cuentaDelUsuario(ownerId: string) {
   const cuenta = await prisma.cuentaWhatsApp.findUnique({ where: { ownerId } });
   if (!cuenta) return null;
-  const [enviadosHoy, ultimo, control] = await Promise.all([
+  const ahora = Date.now();
+  const [enviadosHoy, ultimo, control, sinAcuse] = await Promise.all([
     prisma.envioWhatsApp.count({ where: { cuentaId: cuenta.id, enviadoEn: { gte: startOfDay(new Date()) } } }),
     prisma.envioWhatsApp.findFirst({ where: { cuentaId: cuenta.id }, orderBy: { enviadoEn: "desc" }, select: { enviadoEn: true } }),
     prisma.controlWhatsApp.findUnique({ where: { id: "global" }, select: { paroGlobal: true } }),
+    // Enviados hace más de 10 min que WhatsApp nunca confirmó: sesión dañada.
+    prisma.envioWhatsApp.count({
+      where: {
+        cuentaId: cuenta.id,
+        ack: null,
+        enviadoEn: { gte: new Date(ahora - 24 * 3600_000), lte: new Date(ahora - 10 * 60_000) },
+      },
+    }),
   ]);
+  const esperando = cuenta.estado === "ESPERANDO_VINCULACION";
+  const codigoVigente =
+    esperando && cuenta.codigoVinculacion && (!cuenta.vinculacionExpira || cuenta.vinculacionExpira.getTime() > ahora);
   return {
     numero: cuenta.numero,
     conectado: cuenta.estado === "CONECTADO",
@@ -35,6 +53,13 @@ export async function cuentaDelUsuario(ownerId: string) {
     enviadosHoy,
     cupo: cuenta.cupoDiario,
     ultimoEnvio: ultimo?.enviadoEn ?? null,
+    codigoVinculacion: codigoVigente ? cuenta.codigoVinculacion : null,
+    vinculacionExpira: codigoVigente ? cuenta.vinculacionExpira : null,
+    ultimoError: cuenta.ultimoError,
+    /** El usuario puede vincular desde la app (no si WhatsApp la bloqueó: eso lo ve el monitor). */
+    puedeVincular: cuenta.estado !== "BLOQUEADO",
+    necesitaRevincular:
+      cuenta.estado === "DESCONECTADO" || (cuenta.estado === "CONECTADO" && sinAcuse >= SIN_ACUSE_PARA_REVINCULAR),
   };
 }
 
@@ -83,6 +108,42 @@ export async function actualizarCuentaUsuario(ownerId: string, cambio: CambioCue
   }
   await prisma.cuentaWhatsApp.update({ where: { id: cuenta.id }, data });
   await registrarBitacora({ cuentaId: cuenta.id, tipo: "config_usuario", detalle: JSON.parse(JSON.stringify(cambio)), actor });
+}
+
+/**
+ * El dueño del espacio pide un código para vincular su número desde la app.
+ * Es la misma orden que da el monitor ("Código de vinculación"): el worker
+ * descarta la sesión anterior y genera un código de 8 caracteres.
+ */
+export async function vincularDesdeApp(ownerId: string, actor: string) {
+  const cuenta = await prisma.cuentaWhatsApp.findUnique({ where: { ownerId } });
+  if (!cuenta) throw new HttpError(404, "Tu espacio no tiene un número de WhatsApp asignado");
+  if (cuenta.estado === "BLOQUEADO") {
+    throw new HttpError(400, "WhatsApp restringió este número: el administrador tiene que revisarlo");
+  }
+  const recientes = await prisma.bitacoraWhatsApp.count({
+    where: {
+      cuentaId: cuenta.id,
+      tipo: "solicitud_vincular_codigo",
+      creadoEn: { gte: new Date(Date.now() - 3600_000) },
+    },
+  });
+  if (recientes >= VINCULACIONES_POR_HORA) {
+    throw new HttpError(429, "Ya pediste varios códigos en la última hora. Espera un rato antes de intentar de nuevo.");
+  }
+  await prisma.cuentaWhatsApp.update({
+    where: { id: cuenta.id },
+    data: {
+      solicitud: "VINCULAR_CODIGO",
+      solicitudEn: new Date(),
+      qr: null,
+      codigoVinculacion: null,
+      vinculacionExpira: null,
+      ultimoError: null,
+      estado: "ESPERANDO_VINCULACION",
+    },
+  });
+  await registrarBitacora({ cuentaId: cuenta.id, tipo: "solicitud_vincular_codigo", detalle: { desde: "app" }, actor });
 }
 
 export type EstadoRecibo = "enviando" | "enviado" | "fallo" | null;

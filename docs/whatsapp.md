@@ -44,7 +44,7 @@ Enviar mensajes de WhatsApp automáticos (recibos, recordatorios de cuota, recor
 |---|---|
 | Librería | Baileys |
 | Números | Hasta 6. El primero: la línea eSIM "Automático" (WhatsApp Business "Kredired Automático"). Se agregan de uno en uno. |
-| Vinculación | Solo desde el monitor, por QR o por **código de vinculación** (ver 4.1) |
+| Vinculación | Desde el monitor (QR o código) o el dueño desde Configuración, solo con código (ver 4.2) |
 | Propiedad | **1 usuario ↔ 1 número.** El número de WhatsApp es independiente del teléfono/correo de la cuenta del usuario. |
 | Contenedores | **Uno solo** (`whatsapp-worker`) con hasta 6 sesiones. No uno por número. |
 | Cupo diario | **100 por día por número**, estricto para todo **excepto recibos** |
@@ -97,7 +97,7 @@ Como el teléfono de cada usuario no está físicamente con el administrador:
 - Se envía solo si **ninguna** está activa.
 - El usuario pausa y reanuda la suya desde Configuración. **No puede quitar** una pausa del administrador ni el paro global; en su pantalla ve "Pausado por el administrador".
 - El administrador ve y controla las 6 cuentas desde el monitor, incluidas las pausas puestas por usuarios (puede ver quién pausó y cuándo).
-- **Vincular, cambiar o desvincular el número: solo desde el monitor.** El usuario no tiene esas opciones.
+- **Cambiar o desvincular el número: solo desde el monitor.** El dueño del espacio sí puede **vincular o volver a vincular** su número desde Configuración → WhatsApp automático: pide un código (la misma orden `VINCULAR_CODIGO` del monitor), lo copia y lo escribe en su WhatsApp. Máximo 3 códigos por hora; no disponible si la cuenta está `BLOQUEADO`. La pantalla sugiere revincular si el número está desconectado o si en 24 h hay 3+ mensajes sin ningún acuse de WhatsApp (sesión dañada).
 - **Durante una pausa:**
   - Los recibos se siguen generando (el cobro sí ocurrió), pero no salen.
   - Los recordatorios no se generan (se programarían con datos viejos).
