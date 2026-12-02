@@ -156,6 +156,18 @@ export class Sesion {
       void this.alActualizarConexion(sock, modo, u).catch((e) => logger.error(e));
     });
 
+    // WhatsApp manda nodos <status> (p. ej. type="media") que Baileys no
+    // atiende ni confirma; sin el ack, a los 50 min corta la conexión con
+    // "Stream Errored (ack)" (class "status"). Se confirman y se ignoran.
+    sock.ws.on("CB:status", (node: { attrs?: Record<string, string> }) => {
+      const a = node.attrs ?? {};
+      if (!a.id || !a.from) return;
+      const attrs: Record<string, string> = { id: a.id, to: a.from, class: "status" };
+      if (a.type) attrs.type = a.type;
+      if (a.participant) attrs.participant = a.participant;
+      void sock.sendNode({ tag: "ack", attrs }).catch((e) => logger.warn({ e }, "ack de status falló"));
+    });
+
     // Diagnóstico: recibos que manda WhatsApp, antes de que Baileys los procese.
     sock.ws.on("CB:receipt", (node: { attrs?: { type?: string } }) => {
       const tipo = node.attrs?.type ?? "delivery";
