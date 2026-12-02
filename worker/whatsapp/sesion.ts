@@ -199,7 +199,7 @@ export class Sesion {
         await this.detener(false);
         await prisma.cuentaWhatsApp.update({
           where: { id: this.cuentaId },
-          data: { estado: "DESCONECTADO", ultimoError: "Sesión no válida: vuelve a vincular desde el monitor" },
+          data: { estado: "DESCONECTADO", ultimoError: "Sesión no válida: vuelve a vincular desde Configuración o el monitor" },
         });
       }
       return;
@@ -295,7 +295,7 @@ export class Sesion {
           where: { id: this.cuentaId },
           data: {
             estado: "DESCONECTADO",
-            ultimoError: "WhatsApp cerró la sesión (dispositivo desvinculado). Vuelve a vincular desde el monitor.",
+            ultimoError: "WhatsApp cerró la sesión (dispositivo desvinculado). Vuelve a vincular desde Configuración o el monitor.",
           },
         });
         return;
