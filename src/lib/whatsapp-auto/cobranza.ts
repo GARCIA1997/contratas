@@ -18,10 +18,30 @@ export const NIVELES = [
 ] as const;
 
 export const DIAS_POSIBLES = [1, 2, 3, 5, 7] as const;
+/** Intervalos cortos: el worker revisa cada minuto; siguen el horario y el cupo de envío de la cuenta. */
+export const MINUTOS_POSIBLES = [15, 30, 60, 120, 240] as const;
+
+/** "cada 30 minutos" / "cada 2 horas" / "cada 3 días" / "diario". */
+export function etiquetaIntervalo(c: { cadaDias: number; cadaMinutos?: number | null }): string {
+  if (c.cadaMinutos) {
+    if (c.cadaMinutos % 60 === 0) {
+      const h = c.cadaMinutos / 60;
+      return h === 1 ? "cada hora" : `cada ${h} horas`;
+    }
+    return `cada ${c.cadaMinutos} minutos`;
+  }
+  return c.cadaDias === 1 ? "diario" : `cada ${c.cadaDias} días`;
+}
 
 export const esquemaCobranza = z
   .object({
     cadaDias: z.number().int().refine((d) => (DIAS_POSIBLES as readonly number[]).includes(d), "Intervalo no válido"),
+    cadaMinutos: z
+      .number()
+      .int()
+      .refine((m) => (MINUTOS_POSIBLES as readonly number[]).includes(m), "Intervalo no válido")
+      .nullable()
+      .optional(),
     nivelInicial: z.number().int().min(1).max(3),
     escalarCada: z.number().int().min(1).max(10).nullable(),
     /** "fecha" | "mensajes" | "manual" */
@@ -34,6 +54,7 @@ export const esquemaCobranza = z
   .refine((c) => c.fin !== "mensajes" || !!c.maxMensajes, { message: "Elige cuántos mensajes", path: ["maxMensajes"] })
   .transform((c) => ({
     cadaDias: c.cadaDias,
+    cadaMinutos: c.cadaMinutos ?? null,
     nivelInicial: c.nivelInicial,
     escalarCada: c.nivelInicial < 3 ? c.escalarCada : null,
     terminaEn: c.fin === "fecha" ? c.terminaEn ?? null : null,
@@ -46,6 +67,7 @@ export type ConfigCobranza = z.output<typeof esquemaCobranza>;
 type EstadoParaPlan = {
   estado: "ACTIVA" | "PAUSADA" | "TERMINADA";
   cadaDias: number;
+  cadaMinutos?: number | null;
   nivelInicial: number;
   escalarCada: number | null;
   terminaEn: Date | null;
@@ -70,13 +92,23 @@ export function decidirCobranza(c: EstadoParaPlan, saldo: number, hoy: Date): De
     return { accion: "terminar", motivo: "Llegó la fecha de fin" };
   }
   if (c.estado !== "ACTIVA") return { accion: "esperar" };
-  if (c.ultimoEnvio && differenceInCalendarDays(hoy, c.ultimoEnvio) < c.cadaDias) return { accion: "esperar" };
+  if (c.ultimoEnvio) {
+    const falta = c.cadaMinutos
+      ? hoy.getTime() - c.ultimoEnvio.getTime() < c.cadaMinutos * 60_000
+      : differenceInCalendarDays(hoy, c.ultimoEnvio) < c.cadaDias;
+    if (falta) return { accion: "esperar" };
+  }
   return { accion: "enviar", nivel: nivelSiguiente(c) };
 }
 
 /** Fecha aproximada del siguiente mensaje (para mostrarla), o null si no hay. */
 export function proximoEnvio(c: EstadoParaPlan, hoy: Date): Date | null {
   if (c.estado !== "ACTIVA") return null;
+  if (c.cadaMinutos) {
+    if (!c.ultimoEnvio) return hoy;
+    const t = new Date(c.ultimoEnvio.getTime() + c.cadaMinutos * 60_000);
+    return t < hoy ? hoy : t;
+  }
   if (!c.ultimoEnvio) return startOfDay(hoy);
   const d = startOfDay(c.ultimoEnvio);
   d.setDate(d.getDate() + c.cadaDias);

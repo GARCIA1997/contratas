@@ -38,6 +38,7 @@ export async function estadoCobranza(ownerId: string, deudorId: string) {
     cobranza: c && {
       estado: c.estado,
       cadaDias: c.cadaDias,
+      cadaMinutos: c.cadaMinutos,
       nivelInicial: c.nivelInicial,
       escalarCada: c.escalarCada,
       terminaEn: c.terminaEn,

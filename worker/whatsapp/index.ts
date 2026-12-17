@@ -6,7 +6,7 @@ import { borrarSesion, tieneSesion } from "./auth-bd";
 import { verificarLlave } from "./cifrado";
 import { despacharCuenta } from "./despachador";
 import { conProceso } from "./procesos";
-import { programarRecordatorios } from "./programador";
+import { programarCobranzas, programarRecordatorios } from "./programador";
 import { Sesion, type ModoInicio } from "./sesion";
 
 /**
@@ -265,6 +265,9 @@ async function main() {
   cada(30_000, latido);
   cada(60_000, revisarSinAcuse);
   cada(60 * 60_000, () => programarRecordatorios());
+  // Las cobranzas pueden ir cada pocos minutos: se revisan aparte, cada minuto
+  // (una consulta ligera; la clave por número de envío evita duplicados).
+  cada(60_000, () => programarCobranzas());
   let ultimaLimpieza = new Date().getDate();
   cada(10 * 60_000, async () => {
     const ahora = new Date();
