@@ -274,6 +274,13 @@ describe("capa 8 · abono a una cuota (detalle de contrata)", () => {
     expect(cuotas()).toEqual([0, 0, 0]);
   });
 
+  it("teléfono desfasado abona a una contrata ya pasada a Deudores: se rechaza (se contaría dos veces)", async () => {
+    sembrar({ abono: 500, cuotas: 3 });
+    mem.contratas.get("k1")!.convertidaADeuda = true;
+    await expect(abonarPago(OWNER, "k1", 1, 500)).rejects.toMatchObject({ status: 409 });
+    expect(cuotas()).toEqual([0, 0, 0]);
+  });
+
   it("monto en cero o negativo (dedo de más en el teclado) se rechaza", async () => {
     sembrar({ abono: 100, cuotas: 3 });
     await expect(abonarPago(OWNER, "k1", 1, 0)).rejects.toMatchObject({ status: 400 });

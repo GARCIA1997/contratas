@@ -428,6 +428,9 @@ export async function togglePago(
   numeroCuota: number
 ): Promise<ContrataConDatos> {
   const contrata = await getContrata(ownerId, contrataId);
+  if (contrata.convertidaADeuda) {
+    throw new HttpError(409, "Esta contrata ya se pasó a Deudores: registra el abono en el deudor.");
+  }
   const pago = contrata.pagos.find((p) => p.numeroCuota === numeroCuota);
   if (!pago) throw new HttpError(404, "Cuota no encontrada");
 
@@ -478,6 +481,11 @@ export async function abonarPago(
 ): Promise<ContrataConDatos> {
   if (monto <= 0) throw new HttpError(400, "El abono debe ser mayor a 0");
   const contrata = await getContrata(ownerId, contrataId);
+  // Pantalla desfasada: la contrata ya pasó a Deudores y su saldo vive en el
+  // deudor; cobrar aquí lo contaría dos veces.
+  if (contrata.convertidaADeuda) {
+    throw new HttpError(409, "Esta contrata ya se pasó a Deudores: registra el abono en el deudor.");
+  }
   // Ya pagada → se rechaza (segundo toque); sobrante → a las siguientes cuotas.
   const reparto = repartirAbonoCuota(contrata.pagos, contrata.abono, numeroCuota, monto);
   if (!reparto.ok) {

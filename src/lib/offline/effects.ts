@@ -49,7 +49,8 @@ export async function applyLocalEffect(
       monto: number;
     };
     const contrata = await db.contratas.get(contrataId);
-    if (!contrata) return;
+    // Ya pasada a Deudores: su saldo vive en el deudor (el servidor lo rechaza).
+    if (!contrata || contrata.convertidaADeuda) return;
     const pagos = await db.pagos.where("contrataId").equals(contrataId).toArray();
     // Mismo reparto que el servidor (abonarPago): el sobrante pasa a las
     // siguientes cuotas y una cuota ya pagada no recibe más.
