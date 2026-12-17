@@ -116,6 +116,11 @@ export async function agregarAbono(
 ): Promise<DeudorConAbonos> {
   const deudor = await getDeudor(ownerId, deudorId);
   const restante = round(saldoActual(deudor) - input.monto);
+  // Un abono mayor al saldo es casi siempre un error de captura o un toque
+  // repetido: deja al deudor en negativo e infla lo cobrado.
+  if (restante < -0.01) {
+    throw new HttpError(409, `El abono es mayor al saldo del deudor ($${round(saldoActual(deudor))}). No se registró.`);
+  }
 
   const id = globalThis.crypto.randomUUID();
   const fecha = new Date(input.fecha);

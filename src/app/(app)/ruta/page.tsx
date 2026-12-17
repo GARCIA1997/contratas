@@ -20,6 +20,7 @@ import {
   getCitasPendientes,
 } from "@/lib/offline/repo";
 import { enqueue, espacioEnCola } from "@/lib/offline/queue";
+import { db } from "@/lib/offline/db";
 import { LimiteOfflineError } from "@/lib/offline/modo-local";
 import { linkWhatsApp } from "@/lib/whatsapp";
 import { useReciboAutomatico } from "@/lib/whatsapp-auto/use-recibo-automatico";
@@ -202,6 +203,19 @@ function Parada({
   );
 }
 
+/** Lo que le falta HOY a una cuota según la copia del teléfono (null = no se encontró). */
+async function pendienteActual(contrataId: string, numeroCuota: number): Promise<number | null> {
+  if (!db) return null;
+  const [contrata, pagos] = await Promise.all([
+    db.contratas.get(contrataId),
+    db.pagos.where("contrataId").equals(contrataId).toArray(),
+  ]);
+  const pago = pagos.find((p) => p.numeroCuota === numeroCuota);
+  if (!contrata || !pago) return null;
+  if (pago.pagado) return 0;
+  return Math.round((contrata.abono - pago.montoAbonado) * 100) / 100;
+}
+
 export default function RutaDelDiaPage() {
   const claims = useAuthClaims();
   const router = useRouter();
@@ -281,10 +295,15 @@ export default function RutaDelDiaPage() {
       }
       const claves: string[] = [];
       for (const cuota of parada.cuotas) {
+        // Se vuelve a leer la cuota del teléfono justo antes de cobrar: si la
+        // lista estaba desfasada y la cuota ya se pagó (o se abonó parte), no
+        // se cobra otra vez ni se manda de más.
+        const pendiente = await pendienteActual(cuota.contrataId, cuota.numeroCuota);
+        if (pendiente === null || pendiente <= 0) continue;
         const clave = await enqueue(ownerId as string, "contrata.pago.abonar", {
           contrataId: cuota.contrataId,
           numeroCuota: cuota.numeroCuota,
-          monto: cuota.pendiente,
+          monto: Math.min(cuota.pendiente, pendiente),
           origen: "ruta:cobrado",
         });
         if (clave) claves.push(clave);

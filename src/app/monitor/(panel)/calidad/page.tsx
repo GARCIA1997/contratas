@@ -3,9 +3,22 @@ import { fechaHora, numero } from "@/components/monitor/formato";
 import { Chips, Encabezado, KpiSimple } from "@/components/monitor/ui";
 import { cn } from "@/lib/utils";
 import { ComparaContratas } from "@/components/monitor/comparar-contratas";
+import { DetalleContrata } from "@/components/monitor/detalle-contrata";
 import { BotonIgnorar, RestaurarIgnorados } from "@/components/monitor/acciones-calidad";
 
 export const dynamic = "force-dynamic";
+
+/** Revisiones cuya clave es una contrata o una de sus cuotas: tienen botón "Detalle". */
+const CON_DETALLE = new Set([
+  "montos-imposibles",
+  "total-menor-prestado",
+  "sobrepago",
+  "pagada-sin-monto",
+  "completa-no-pagada",
+  "cuotas-desfasadas",
+  "pago-fechas",
+  "inicio-futuro",
+]);
 
 const ESTILO: Record<Severidad, { etiqueta: string; icono: string; badge: string; borde: string; tono: string }> = {
   error: {
@@ -130,6 +143,7 @@ export default async function CalidadPage({
                           <td className="px-2.5 py-1.5 text-right">
                             <div className="flex justify-end gap-1.5">
                               {r.id === "contratas-duplicadas" && <ComparaContratas revision={r.id} clave={f.clave} />}
+                              {CON_DETALLE.has(r.id) && <DetalleContrata id={f.clave} />}
                               {r.id === "beneficiarios-parecidos" && (
                                 <a
                                   href={`/monitor/beneficiarios?q=${encodeURIComponent(f.cliente ?? "")}`}

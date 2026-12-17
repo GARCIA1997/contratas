@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { HttpError, requireUser } from "@/lib/session";
+import { etiquetaOrigenCliente } from "@/components/monitor/origen";
 
 /**
  * Datos del monitor de operaciones (/monitor).
@@ -331,24 +332,7 @@ export async function getError(id: string) {
 
 /* ── Actividad (bitácora) ─────────────────────────────────────────────── */
 
-const PANTALLAS: Record<string, string> = {
-  "contrata-detalle": "Detalle de contrata",
-  ruta: "Ruta",
-  cliente: "Perfil del cliente",
-};
-const BOTONES: Record<string, string> = {
-  "pagar-completo": "Pagar completo",
-  abonar: "Abonar",
-  cobrado: "Cobrado",
-  "cobrar-pendiente": "Cobrar pendiente",
-};
-
-/** "contrata-detalle:pagar-completo" → "Detalle de contrata › Pagar completo". Null = app anterior al rastreo. */
-export function etiquetaOrigen(origen: string | null | undefined): string | null {
-  if (!origen) return null;
-  const [pantalla, boton] = origen.split(":");
-  return [PANTALLAS[pantalla ?? ""] ?? pantalla, boton ? BOTONES[boton] ?? boton : null].filter(Boolean).join(" › ");
-}
+const etiquetaOrigen = etiquetaOrigenCliente;
 
 function montoSolicitado(solicitud: unknown): string | null {
   const monto = (solicitud as { monto?: unknown } | null)?.monto;
