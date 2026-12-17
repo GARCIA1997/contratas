@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { format } from "date-fns";
@@ -23,6 +23,7 @@ import { EstadoBadge } from "@/components/estado-badge";
 import { formatMoneda } from "@/lib/utils";
 import { estadoContrata, haTerminadoPeriodo, saldoPendiente } from "@/lib/contrata";
 import { enqueue } from "@/lib/offline/queue";
+import { mensajeRechazoAbono, repartirAbonoCuota } from "@/lib/abono-cuota";
 import { anclarFechaCliente } from "@/lib/fechas";
 import { rutas } from "@/lib/rutas";
 import { avisar, confirmar } from "@/lib/dialogo";
@@ -79,6 +80,9 @@ export function ContrataDetalle({
   const [seleccionada, setSeleccionada] = useState<number | null>(null);
   const [montoAbono, setMontoAbono] = useState("");
   const [cargando, setCargando] = useState(false);
+  // Candado síncrono: `cargando` tarda un render en desactivar el botón y dos
+  // toques rápidos alcanzaban a registrar el mismo abono dos veces.
+  const enCurso = useRef(false);
   const [borrando, setBorrando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [marcandoDeuda, setMarcandoDeuda] = useState(false);
@@ -149,7 +153,21 @@ export function ContrataDetalle({
     setError(null);
   }
 
-  async function registrarAbono(numeroCuota: number, monto: number) {
+  async function registrarAbono(numeroCuota: number, monto: number, origen: string) {
+    if (enCurso.current) return;
+    // Con los datos que ve la pantalla: una cuota ya pagada no recibe otro
+    // abono (el servidor también lo rechaza) y el sobrante va a las siguientes.
+    const reparto = repartirAbonoCuota(
+      pagos.map((p) => ({ ...p, id: String(p.numeroCuota) })),
+      contrata.abono,
+      numeroCuota,
+      monto
+    );
+    if (!reparto.ok) {
+      setError(mensajeRechazoAbono(reparto, numeroCuota));
+      return;
+    }
+    enCurso.current = true;
     setCargando(true);
     setError(null);
     try {
@@ -160,13 +178,14 @@ export function ContrataDetalle({
           contrataId: contrata.id,
           numeroCuota,
           monto,
+          origen,
         });
       } else {
         const res = await fetch(
           `/api/contratas/${contrata.id}/pagos/${numeroCuota}/abonar`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "X-Origen": origen },
             body: JSON.stringify({ monto }),
           }
         );
@@ -179,6 +198,7 @@ export function ContrataDetalle({
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo registrar el abono");
     } finally {
+      enCurso.current = false;
       setCargando(false);
     }
   }
@@ -188,7 +208,7 @@ export function ContrataDetalle({
     if (!pago) return;
     const pendiente = Math.round((contrata.abono - pago.montoAbonado) * 100) / 100;
     if (pendiente <= 0) return;
-    await registrarAbono(numeroCuota, pendiente);
+    await registrarAbono(numeroCuota, pendiente, "contrata-detalle:pagar-completo");
   }
 
   async function confirmarAbonoParcial(numeroCuota: number) {
@@ -197,7 +217,7 @@ export function ContrataDetalle({
       setError("Ingresa un monto válido");
       return;
     }
-    await registrarAbono(numeroCuota, monto);
+    await registrarAbono(numeroCuota, monto, "contrata-detalle:abonar");
   }
 
   async function limpiar(numeroCuota: number, montoAbonado: number) {
@@ -509,7 +529,7 @@ export function ContrataDetalle({
                       </div>
                       <Button
                         size="sm"
-                        disabled={cargando}
+                        disabled={cargando || pendiente <= 0}
                         onClick={() => confirmarAbonoParcial(p.numeroCuota)}
                       >
                         Abonar
@@ -533,6 +553,12 @@ export function ContrataDetalle({
                         </Button>
                       )}
                     </div>
+                    {pendiente > 0 && Number(montoAbono) > pendiente + 0.01 && (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Sobran {formatMoneda(Math.round((Number(montoAbono) - pendiente) * 100) / 100)}: se abonan a las
+                        siguientes cuotas pendientes.
+                      </p>
+                    )}
                     {error && (
                       <p className="mt-2 text-xs text-destructive">{error}</p>
                     )}

@@ -31,7 +31,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       user.ownerId,
       `clientes/${params.id}/abonar`,
       // Con la fecha en que se capturó (cola offline), no la de subida.
-      () => ejecutarAbonoParcial(user.ownerId, params.id, monto, hoyDelCobro(), leerPersonas(body?.personas))
+      () => ejecutarAbonoParcial(user.ownerId, params.id, monto, hoyDelCobro(), leerPersonas(body?.personas)),
+      { monto, ...(body?.personas ? { personas: body.personas } : {}) }
     );
     return NextResponse.json(resultado);
   } catch (error) {

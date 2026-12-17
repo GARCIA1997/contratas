@@ -344,6 +344,11 @@ model ProcessedOperation {
   /// para que dos peticiones con la misma key no puedan ejecutarla las dos.
   completada Boolean  @default(false)
   creadoEn   DateTime @default(now())
+  /// Pantalla y botón de donde salió ("contrata-detalle:pagar-completo",
+  /// "ruta:cobrado"…), del header X-Origen. Null en versiones anteriores de la app.
+  origen     String?
+  /// Lo que pidió (p. ej. { monto }) para rastrear cobros en el monitor.
+  solicitud  Json?
 
   @@index([ownerId])
   @@index([creadoEn])

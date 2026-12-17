@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -182,6 +182,7 @@ function Parada({
               clienteNombre={parada.nombre}
               telefono={parada.telefono}
               size="sm"
+              origen="ruta"
             />
           ) : (
             // Sin ownerId todavía (claims cargando) se deja la celda vacía
@@ -262,8 +263,13 @@ export default function RutaDelDiaPage() {
   // flotante (el popup ya se cerró).
   const [seguimiento, setSeguimiento] = useState<{ parada: ParadaRuta; claves: string[] } | null>(null);
   const [cobrandoId, setCobrandoId] = useState<string | null>(null);
+  // Candado síncrono: dos toques a "Cobrado" antes del siguiente render
+  // encolaban las cuotas dos veces.
+  const cobrando = useRef(false);
 
   async function marcarCobrado(parada: ParadaRuta) {
+    if (cobrando.current) return;
+    cobrando.current = true;
     setConfirmando(null);
     setCobrandoId(parada.clienteId);
     try {
@@ -279,11 +285,13 @@ export default function RutaDelDiaPage() {
           contrataId: cuota.contrataId,
           numeroCuota: cuota.numeroCuota,
           monto: cuota.pendiente,
+          origen: "ruta:cobrado",
         });
         if (clave) claves.push(clave);
       }
       if (reciboAutomatico && parada.telefono) setSeguimiento({ parada, claves });
     } finally {
+      cobrando.current = false;
       setCobrandoId(null);
     }
   }

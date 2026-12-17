@@ -1,4 +1,5 @@
 import { startOfDay, addDays } from "date-fns";
+import { repartirAbonoCuota } from "@/lib/abono-cuota";
 import { esDePersonas } from "@/lib/cobro-por-persona";
 import { aplicarFilasEntrega, type FilasEntregaLocal } from "@/lib/offline/entrega-local";
 import { db } from "@/lib/offline/db";
@@ -49,17 +50,20 @@ export async function applyLocalEffect(
     };
     const contrata = await db.contratas.get(contrataId);
     if (!contrata) return;
-    const pago = (
-      await db.pagos.where("contrataId").equals(contrataId).toArray()
-    ).find((p) => p.numeroCuota === numeroCuota);
-    if (!pago) return;
-    const nuevoMonto = Math.round((pago.montoAbonado + monto) * 100) / 100;
-    const pagado = nuevoMonto >= contrata.abono - 0.01;
-    await db.pagos.update(pago.id, {
-      montoAbonado: nuevoMonto,
-      pagado,
-      fechaPago: pagado ? pago.fechaPago ?? new Date().toISOString() : pago.fechaPago,
-    });
+    const pagos = await db.pagos.where("contrataId").equals(contrataId).toArray();
+    // Mismo reparto que el servidor (abonarPago): el sobrante pasa a las
+    // siguientes cuotas y una cuota ya pagada no recibe más.
+    const reparto = repartirAbonoCuota(pagos, contrata.abono, numeroCuota, monto);
+    if (!reparto.ok) return;
+    const ahora = new Date().toISOString();
+    for (const a of reparto.aplicaciones) {
+      const pago = pagos.find((p) => p.id === a.pagoId);
+      await db.pagos.update(a.pagoId, {
+        montoAbonado: Math.round((a.previo.montoAbonado + a.montoAplicado) * 100) / 100,
+        pagado: a.quedaPagada,
+        fechaPago: a.quedaPagada ? pago?.fechaPago ?? ahora : pago?.fechaPago,
+      });
+    }
     await db.contratas.update(contrataId, { _dirty: true });
     return;
   }

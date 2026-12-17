@@ -331,6 +331,30 @@ export async function getError(id: string) {
 
 /* ── Actividad (bitácora) ─────────────────────────────────────────────── */
 
+const PANTALLAS: Record<string, string> = {
+  "contrata-detalle": "Detalle de contrata",
+  ruta: "Ruta",
+  cliente: "Perfil del cliente",
+};
+const BOTONES: Record<string, string> = {
+  "pagar-completo": "Pagar completo",
+  abonar: "Abonar",
+  cobrado: "Cobrado",
+  "cobrar-pendiente": "Cobrar pendiente",
+};
+
+/** "contrata-detalle:pagar-completo" → "Detalle de contrata › Pagar completo". Null = app anterior al rastreo. */
+export function etiquetaOrigen(origen: string | null | undefined): string | null {
+  if (!origen) return null;
+  const [pantalla, boton] = origen.split(":");
+  return [PANTALLAS[pantalla ?? ""] ?? pantalla, boton ? BOTONES[boton] ?? boton : null].filter(Boolean).join(" › ");
+}
+
+function montoSolicitado(solicitud: unknown): string | null {
+  const monto = (solicitud as { monto?: unknown } | null)?.monto;
+  return typeof monto === "number" ? `$${monto}` : null;
+}
+
 export type EventoActividad = {
   id: string;
   creadoEn: string;
@@ -350,7 +374,7 @@ export async function getActividad(opts: { desde: Date; tipo?: string; q?: strin
           where: { creadoEn: { gte: opts.desde } },
           orderBy: { creadoEn: "desc" },
           take: limite,
-          select: { id: true, ownerId: true, endpoint: true, completada: true, creadoEn: true },
+          select: { id: true, ownerId: true, endpoint: true, completada: true, creadoEn: true, origen: true, solicitud: true },
         })
       : [],
     quiere("auditoria")
@@ -387,7 +411,7 @@ export async function getActividad(opts: { desde: Date; tipo?: string; q?: strin
       creadoEn: o.creadoEn.toISOString(),
       tipo: "movimiento" as const,
       titulo: etiquetaOperacion(o.endpoint),
-      detalle: o.endpoint,
+      detalle: [etiquetaOrigen(o.origen), montoSolicitado(o.solicitud), o.endpoint].filter(Boolean).join(" · "),
       usuario: nombres.get(o.ownerId) ?? "—",
       ok: o.completada,
     })),

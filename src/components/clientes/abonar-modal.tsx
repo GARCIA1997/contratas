@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -51,7 +51,10 @@ export function AbonarModal({
   telefono,
   size = "default",
   className,
+  origen = "cliente",
 }: {
+  /** Pantalla desde la que se abre ("ruta", "cliente"): se guarda con el movimiento. */
+  origen?: string;
   clienteId: string;
   ownerId: string;
   nombreApp: string;
@@ -70,6 +73,9 @@ export function AbonarModal({
   const [resultado, setResultado] = useState<ResultadoAbono | null>(null);
   const [offlinePendiente, setOfflinePendiente] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
+  // Candado y clave síncronos: dos toques rápidos a "Confirmar" no registran dos abonos.
+  const enCurso = useRef(false);
+  const claveRef = useRef<string | null>(null);
   // Función "beneficiarios": de quién es el abono ("" = todas sus contratas, como siempre).
   const conBeneficiarios = useFuncion("beneficiarios");
   const [persona, setPersona] = useState("");
@@ -107,17 +113,20 @@ export function AbonarModal({
     setResultado(null);
     setOfflinePendiente(false);
     setIdempotencyKey(null);
+    claveRef.current = null;
     setPersona("");
   }
 
   async function confirmar() {
     if (!preview || preview.aplicaciones.length === 0) return;
+    if (enCurso.current) return;
+    enCurso.current = true;
     setCargando(true);
     setError(null);
     try {
       // Misma clave mientras este intento siga fallando: un reintento tras
       // perder la respuesta no abona dos veces (ver guardar.ts).
-      const clave = idempotencyKey ?? crypto.randomUUID();
+      const clave = (claveRef.current ??= idempotencyKey ?? crypto.randomUUID());
       setIdempotencyKey(clave);
       const r = await guardarOperacion<ResultadoAbono>({
         ownerId,
@@ -125,7 +134,12 @@ export function AbonarModal({
         lote: [
           {
             type: "cliente.abonarParcial",
-            payload: { clienteId, monto: montoNum, ...(personas && persona ? { personas: [persona] } : {}) },
+            payload: {
+              clienteId,
+              monto: montoNum,
+              ...(personas && persona ? { personas: [persona] } : {}),
+              origen: `${origen}:abonar`,
+            },
           },
         ],
       });
@@ -142,6 +156,7 @@ export function AbonarModal({
     } catch (e) {
       setError(mensajeDeError(e, "No se pudo registrar el abono"));
     } finally {
+      enCurso.current = false;
       setCargando(false);
     }
   }

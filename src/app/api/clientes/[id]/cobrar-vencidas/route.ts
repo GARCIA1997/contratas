@@ -35,7 +35,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       user.ownerId,
       `clientes/${params.id}/cobrar-vencidas`,
       // Las cuotas vencidas AL DÍA EN QUE SE CAPTURÓ (cola offline), no al de subida.
-      () => ejecutarCobroVencidas(user.ownerId, params.id, hoyDelCobro(), leerPersonas(body?.personas))
+      () => ejecutarCobroVencidas(user.ownerId, params.id, hoyDelCobro(), leerPersonas(body?.personas)),
+      body?.personas ? { personas: body.personas } : {}
     );
     return NextResponse.json(resultado);
   } catch (error) {
