@@ -17,6 +17,7 @@ import { ajustesDe } from "@/lib/whatsapp-auto/ajustes-envio";
 import { SUFIJO_ENTREGA } from "@/lib/whatsapp-auto/recibos";
 import { unirRecibos } from "@/lib/whatsapp-auto/unir-recibos";
 import { unAvisoPorCuota } from "@/lib/whatsapp-auto/planificar";
+import { textoCobranza } from "@/lib/whatsapp-auto/cobranza";
 import { lineaPresentacion, textoPresentacion } from "@/lib/whatsapp-auto/textos";
 import { normalizarTelefono } from "@/lib/whatsapp-auto/telefono";
 import { diasConEnvioDeCampana, presentacionesHoy } from "./campana";
@@ -116,6 +117,7 @@ async function intentarUno(
     if (m.tipo === "POR_VENCER") return cuenta.activo && cuenta.porVencer;
     if (m.tipo === "VENCIDA") return cuenta.activo && cuenta.vencidas;
     if (m.tipo === "DEUDOR") return cuenta.activo && cuenta.deudores;
+    if (m.tipo === "COBRANZA") return cuenta.activo;
     if (m.tipo === "PRESENTACION") return presentacionPermitida && m.campanaId === campana?.id;
     return false;
   };
@@ -214,6 +216,15 @@ async function intentarUno(
       where: { id: { in: validosIds } },
       data: { estado: "ENVIADO", envioId: envio.id, texto: armado.validos.length === 1 ? texto : undefined },
     });
+    if (primero.tipo === "COBRANZA") {
+      const cobranzaId = (primero.datos as { cobranzaId?: string } | null)?.cobranzaId;
+      if (cobranzaId) {
+        await tx.cobranzaDeudor.updateMany({
+          where: { id: cobranzaId },
+          data: { enviados: { increment: 1 }, ultimoEnvio: new Date() },
+        });
+      }
+    }
     if (esPresentacion || conPresentacion) {
       await tx.presentacionWhatsApp.upsert({
         where: { cuentaId_telefono: { cuentaId: cuenta.id, telefono } },
@@ -295,7 +306,7 @@ async function armarTexto(cuenta: Cuenta, mensajes: MensajeWhatsApp[], nombreApp
 
   // Un recordatorio que esperó días (número desconectado o pausado) ya no
   // sirve: se descarta en vez de mandar avisos atrasados en ráfaga.
-  if (["POR_VENCER", "VENCIDA", "DEUDOR"].includes(tipo0)) {
+  if (["POR_VENCER", "VENCIDA", "DEUDOR", "COBRANZA"].includes(tipo0)) {
     const viejos = mensajes.filter((m) => ahora.getTime() - m.creadoEn.getTime() > RECORDATORIO_VIGENCIA_MS);
     if (viejos.length > 0) {
       cancelados.push(...viejos.map((m) => ({ id: m.id, motivo: "Recordatorio con más de 48 h sin enviarse" })));
@@ -378,6 +389,37 @@ async function armarTexto(cuenta: Cuenta, mensajes: MensajeWhatsApp[], nombreApp
       deudaInicial: deudor.deudaInicial,
       saldoActual: saldo,
       ultimoAbono: ultimo ? { fecha: ultimo.fecha, monto: ultimo.monto } : null,
+      hoy: ahora,
+    });
+    return { texto, validos: [m], cancelados };
+  }
+
+  if (tipo0 === "COBRANZA") {
+    const datos = (m.datos ?? {}) as { cobranzaId?: string; nivel?: number };
+    const cobranza = await prisma.cobranzaDeudor.findFirst({
+      where: { id: datos.cobranzaId ?? "", ownerId: cuenta.ownerId },
+      include: { deudor: { include: { abonos: { orderBy: { fecha: "asc" } } } } },
+    });
+    const saldo = cobranza ? saldoActual(cobranza.deudor) : 0;
+    const motivo = !cobranza
+      ? "La cobranza ya no existe"
+      : cobranza.estado !== "ACTIVA"
+        ? cobranza.estado === "PAUSADA"
+          ? "La cobranza está en pausa"
+          : "La cobranza terminó"
+        : saldo <= 0.009
+          ? "La deuda ya está liquidada"
+          : normalizarTelefono(cobranza.deudor.telefono) !== telefono
+            ? "El deudor cambió de teléfono"
+            : null;
+    if (motivo || !cobranza) return { texto: null, validos, cancelados: [{ id: m.id, motivo: motivo ?? "No encontrada" }] };
+    const ultimo = cobranza.deudor.abonos.at(-1);
+    const texto = textoCobranza({
+      nivel: datos.nivel ?? 1,
+      nombre: cobranza.deudor.nombre,
+      saldo,
+      ultimoAbono: ultimo?.fecha ?? null,
+      deudaDesde: cobranza.deudor.creadoEn,
       hoy: ahora,
     });
     return { texto, validos: [m], cancelados };

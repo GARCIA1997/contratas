@@ -263,9 +263,60 @@ model Deudor {
   notas        String?
   abonos       AbonoDeudor[]
   contratas    Contrata[]
+  cobranza     CobranzaDeudor?
+  respuestas   RespuestaDeudor[]
   creadoEn     DateTime      @default(now())
 
   @@index([ownerId])
+}
+
+enum EstadoCobranza {
+  ACTIVA
+  PAUSADA
+  TERMINADA
+}
+
+/// Cobranza insistente por WhatsApp: mensajes firmes y recurrentes a un deudor.
+model CobranzaDeudor {
+  id                String         @id @default(cuid())
+  ownerId           String
+  deudor            Deudor         @relation(fields: [deudorId], references: [id], onDelete: Cascade)
+  deudorId          String         @unique
+  estado            EstadoCobranza @default(ACTIVA)
+  /// Días entre un mensaje y el siguiente (1–7).
+  cadaDias          Int
+  /// Nivel con el que empieza: 1 firme, 2 urgente, 3 requerimiento formal.
+  nivelInicial      Int
+  /// Sube un nivel cada N mensajes enviados (null = no sube).
+  escalarCada       Int?
+  /// Se detiene sola en esta fecha o al llegar a este número de mensajes.
+  terminaEn         DateTime?
+  maxMensajes       Int?
+  pausarAlResponder Boolean        @default(true)
+  enviados          Int            @default(0)
+  ultimoEnvio       DateTime?
+  motivo            String?
+  creadoEn          DateTime       @default(now())
+  actualizadoEn     DateTime       @updatedAt
+
+  @@index([ownerId, estado])
+}
+
+/// Mensaje que un deudor con cobranza mandó al número del negocio.
+model RespuestaDeudor {
+  id           String    @id @default(cuid())
+  ownerId      String
+  deudor       Deudor    @relation(fields: [deudorId], references: [id], onDelete: Cascade)
+  deudorId     String
+  texto        String
+  waMensajeId  String    @unique
+  recibidaEn   DateTime
+  leida        Boolean   @default(false)
+  /// Cuándo se mandó la notificación push al dueño (null = pendiente).
+  notificadaEn DateTime?
+
+  @@index([ownerId, leida])
+  @@index([deudorId, recibidaEn])
 }
 
 model AbonoDeudor {
@@ -448,6 +499,8 @@ enum TipoMensajeWhatsApp {
   POR_VENCER
   VENCIDA
   DEUDOR
+  /// Cobranza insistente (CobranzaDeudor).
+  COBRANZA
   PRESENTACION
   CONFIRMACION_BAJA
   /// Enviado a mano desde el monitor para comprobar que el número funciona.
