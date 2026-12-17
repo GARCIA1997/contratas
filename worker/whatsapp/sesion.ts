@@ -14,6 +14,7 @@ import { registrarBitacora } from "@/lib/whatsapp-auto/bitacora";
 import { antesDeEnviar, MOTIVO_SIN_ACUSE } from "@/lib/whatsapp-auto/reglas";
 import { jidDe, normalizarTelefono, telefonoDeJid } from "@/lib/whatsapp-auto/telefono";
 import { authDesdeBD, borrarSesion } from "./auth-bd";
+import { procesarEntrantes } from "./respuestas";
 
 const loggerBase = pino({ level: process.env.WHATSAPP_LOG_LEVEL ?? "warn" });
 
@@ -179,6 +180,13 @@ export class Sesion {
 
     sock.ev.on("messages.update", (updates) => {
       void this.alActualizarMensajes(updates).catch((e) => logger.error(e));
+    });
+
+    // Respuestas de deudores con cobranza insistente (el resto se ignora).
+    sock.ev.on("messages.upsert", ({ messages }) => {
+      void procesarEntrantes(this.cuentaId, messages, (lid) => sock.signalRepository.lidMapping.getPNForLID(lid)).catch((e) =>
+        logger.error(e)
+      );
     });
   }
 

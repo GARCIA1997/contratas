@@ -5,6 +5,8 @@ import { PRIORIDAD } from "@/lib/whatsapp-auto/reglas";
 import { normalizarTelefono } from "@/lib/whatsapp-auto/telefono";
 import { claveDeudor, deudorTocaRecordatorio, GRACIA_VENCIDA_DIAS, recordatoriosDeCuotas } from "@/lib/whatsapp-auto/planificar";
 import { ajustesDe, ultimoDiaVencida, type AjustesEnvio } from "@/lib/whatsapp-auto/ajustes-envio";
+import { claveCobranza, decidirCobranza } from "@/lib/whatsapp-auto/cobranza";
+import { registrarBitacora } from "@/lib/whatsapp-auto/bitacora";
 import { conProceso } from "./procesos";
 
 /**
@@ -27,6 +29,61 @@ export async function programarRecordatorios(hoy = new Date()) {
   for (const cuenta of cuentas) {
     await conProceso("recordatorios", cuenta.id, () => programarCuenta(cuenta, hoy));
   }
+  await programarCobranzas(hoy);
+}
+
+/**
+ * Cobranza insistente (por deudor, la enciende el dueño): no depende del
+ * interruptor "Recordatorio a deudores", solo de que el automático esté
+ * encendido y sin pausa. Una cobranza que ya cumplió su final se termina aquí.
+ */
+export async function programarCobranzas(hoy = new Date()) {
+  const cobranzas = await prisma.cobranzaDeudor.findMany({
+    where: { estado: { in: ["ACTIVA", "PAUSADA"] } },
+    include: { deudor: { include: { abonos: { orderBy: { fecha: "asc" } } } } },
+  });
+  if (cobranzas.length === 0) return 0;
+  const cuentas = await prisma.cuentaWhatsApp.findMany({
+    where: { ownerId: { in: Array.from(new Set(cobranzas.map((c) => c.ownerId))) } },
+    select: { id: true, ownerId: true, activo: true, pausadaPorAdmin: true, pausadaPorUsuario: true },
+  });
+  const cuentaDe = new Map(cuentas.map((c) => [c.ownerId, c]));
+  let encolados = 0;
+  for (const c of cobranzas) {
+    const decision = decidirCobranza(c, saldoActual(c.deudor), hoy);
+    if (decision.accion === "terminar") {
+      await prisma.cobranzaDeudor.update({ where: { id: c.id }, data: { estado: "TERMINADA", motivo: decision.motivo } });
+      const cuenta = cuentaDe.get(c.ownerId);
+      await registrarBitacora({ cuentaId: cuenta?.id ?? null, tipo: "cobranza_terminada", detalle: { deudorId: c.deudorId, motivo: decision.motivo } });
+      continue;
+    }
+    if (decision.accion !== "enviar") continue;
+    const cuenta = cuentaDe.get(c.ownerId);
+    if (!cuenta?.activo || cuenta.pausadaPorAdmin || cuenta.pausadaPorUsuario) continue;
+    const telefono = normalizarTelefono(c.deudor.telefono);
+    if (!telefono) continue;
+    // Uno a la vez: si el anterior sigue en cola (fuera de horario, cupo), no se apila otro.
+    const enCola = await prisma.mensajeWhatsApp.count({ where: { deudorId: c.deudorId, tipo: "COBRANZA", estado: "PENDIENTE" } });
+    if (enCola > 0) continue;
+    const r = await prisma.mensajeWhatsApp.createMany({
+      data: [
+        {
+          cuentaId: cuenta.id,
+          ownerId: c.ownerId,
+          tipo: "COBRANZA",
+          prioridad: PRIORIDAD.COBRANZA,
+          telefono,
+          destinatarioNombre: c.deudor.nombre,
+          deudorId: c.deudorId,
+          claveDedupe: claveCobranza(c.id, c.enviados + 1),
+          datos: { cobranzaId: c.id, nivel: decision.nivel },
+        },
+      ],
+      skipDuplicates: true,
+    });
+    encolados += r.count;
+  }
+  return encolados;
 }
 
 async function programarCuenta(
@@ -89,7 +146,8 @@ async function programarCuenta(
 
   if (cuenta.deudores) {
     const deudores = await prisma.deudor.findMany({
-      where: { ownerId: cuenta.ownerId, telefono: { not: null } },
+      // Los que tienen cobranza insistente ya reciben sus propios mensajes.
+      where: { ownerId: cuenta.ownerId, telefono: { not: null }, OR: [{ cobranza: { is: null } }, { cobranza: { estado: "TERMINADA" } }] },
       include: { abonos: { orderBy: { fecha: "asc" } } },
     });
     for (const d of deudores) {

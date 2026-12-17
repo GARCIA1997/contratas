@@ -21,6 +21,7 @@ import { enqueue } from "@/lib/offline/queue";
 import { syncDeudores } from "@/lib/offline/sync";
 import { rutas } from "@/lib/rutas";
 import { avisar, confirmar } from "@/lib/dialogo";
+import { CobranzaPanel } from "./cobranza-panel";
 
 type AbonoUI = {
   id: string;
@@ -207,6 +208,15 @@ export function DeudorDetalle({
             </p>
           )}
         </div>
+      )}
+
+      {esAdmin && saldo > 0 && (
+        <CobranzaPanel
+          deudorId={deudor.id}
+          nombre={deudor.nombre}
+          saldo={saldo}
+          ultimoAbono={ultimo?.fecha ?? null}
+        />
       )}
 
       <Button className="w-full" variant="outline" asChild>
