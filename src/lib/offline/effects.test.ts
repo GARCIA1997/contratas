@@ -89,6 +89,32 @@ describe("applyLocalEffect", () => {
     expect(pago?.pagado).toBe(true);
   });
 
+  it("capa 8 · sin señal: un segundo abono a una cuota ya pagada no la infla", async () => {
+    await seedContrata();
+    await seedPago();
+    await applyLocalEffect("contrata.pago.abonar", { contrataId: "c1", numeroCuota: 1, monto: 600 });
+    await applyLocalEffect("contrata.pago.abonar", { contrataId: "c1", numeroCuota: 1, monto: 600 });
+    const pago = await db.pagos.get("p1");
+    expect(pago?.montoAbonado).toBe(600);
+    expect(pago?.pagado).toBe(true);
+  });
+
+  it("capa 8 · sin señal: el sobrante de un abono pasa a la siguiente cuota, igual que en el servidor", async () => {
+    await seedContrata();
+    await seedPago();
+    await seedPago({ id: "p2", numeroCuota: 2, fechaProgramada: new Date(2026, 6, 15).toISOString() });
+    await applyLocalEffect("contrata.pago.abonar", { contrataId: "c1", numeroCuota: 1, monto: 650 });
+    expect((await db.pagos.get("p1"))?.montoAbonado).toBe(600);
+    expect((await db.pagos.get("p2"))?.montoAbonado).toBe(50);
+  });
+
+  it("capa 8 · sin señal: un abono mayor a toda la contrata no toca nada", async () => {
+    await seedContrata();
+    await seedPago();
+    await applyLocalEffect("contrata.pago.abonar", { contrataId: "c1", numeroCuota: 1, monto: 5000 });
+    expect((await db.pagos.get("p1"))?.montoAbonado).toBe(0);
+  });
+
   it("contrata.pago.revertir resetea el pago a 0/no pagado", async () => {
     await seedContrata();
     await seedPago({ pagado: true, montoAbonado: 600, fechaPago: new Date().toISOString() });
