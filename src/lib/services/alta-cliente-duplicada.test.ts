@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { crearCliente } from "./clientes";
 
 /**
  * Simulacro de la tabla Cliente con la carrera real del 30-nov: dos envíos
@@ -31,7 +32,6 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-const { crearCliente } = await import("./clientes");
 
 beforeEach(() => {
   tabla.clear();
