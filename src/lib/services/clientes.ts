@@ -266,19 +266,31 @@ export async function crearCliente(ownerId: string, input: ClienteInput) {
     const previo = await prisma.cliente.findFirst({ where: { id: input.id, ownerId } });
     if (previo) return previo;
   }
-  return prisma.cliente.create({
-    data: {
-      // Ver `idGeneradoEnCliente` en validaciones.ts: la cola offline manda
-      // el id para que el registro nazca con su id definitivo.
-      ...(input.id ? { id: input.id } : {}),
-      ownerId,
-      nombre: input.nombre,
-      telefono: input.telefono ?? null,
-      direccion: input.direccion ?? null,
-      referencia: input.referencia ?? null,
-      notas: input.notas ?? null,
-    },
-  });
+  try {
+    return await prisma.cliente.create({
+      data: {
+        // Ver `idGeneradoEnCliente` en validaciones.ts: la cola offline manda
+        // el id para que el registro nazca con su id definitivo.
+        ...(input.id ? { id: input.id } : {}),
+        ownerId,
+        nombre: input.nombre,
+        telefono: input.telefono ?? null,
+        direccion: input.direccion ?? null,
+        referencia: input.referencia ?? null,
+        notas: input.notas ?? null,
+      },
+    });
+  } catch (e) {
+    // Dos envíos del mismo alta casi al mismo tiempo (el teléfono reintenta
+    // antes de recibir la respuesta): los dos pasan la búsqueda de arriba y
+    // el segundo choca con la llave primaria. Ese segundo es el mismo
+    // cliente: se devuelve el que creó el primero (pasó el 30-nov).
+    if (input.id && (e as { code?: string })?.code === "P2002") {
+      const creado = await prisma.cliente.findFirst({ where: { id: input.id, ownerId } });
+      if (creado) return creado;
+    }
+    throw e;
+  }
 }
 
 async function requireCliente(ownerId: string, id: string) {
