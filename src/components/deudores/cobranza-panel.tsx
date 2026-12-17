@@ -1,0 +1,344 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import { MessageSquareWarning, MessageCircleReply, Pause, Play, Square } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { FechaInput } from "@/components/ui/fecha-input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import { confirmar } from "@/lib/dialogo";
+import { DIAS_POSIBLES, NIVELES, textoCobranza } from "@/lib/whatsapp-auto/cobranza";
+
+type Estado = {
+  impedimento: string | null;
+  aviso: string | null;
+  deudaDesde: string;
+  cobranza: {
+    estado: "ACTIVA" | "PAUSADA" | "TERMINADA";
+    cadaDias: number;
+    nivelInicial: number;
+    escalarCada: number | null;
+    terminaEn: string | null;
+    maxMensajes: number | null;
+    pausarAlResponder: boolean;
+    enviados: number;
+    ultimoEnvio: string | null;
+    motivo: string | null;
+    proximo: string | null;
+  } | null;
+  respuestas: { id: string; texto: string; recibidaEn: string; leida: boolean }[];
+};
+
+type Fin = "manual" | "fecha" | "mensajes";
+
+const fechaCorta = (iso: string) => format(new Date(iso), "d MMM", { locale: es });
+const fechaHora = (iso: string) => format(new Date(iso), "d MMM, h:mm a", { locale: es });
+
+/**
+ * Cobranza insistente por WhatsApp (solo administradores, necesita conexión):
+ * mensajes firmes cada N días hasta que el deudor pague, responda o se cumpla
+ * el final elegido. Las respuestas llegan aquí y como notificación.
+ */
+export function CobranzaPanel({
+  deudorId,
+  nombre,
+  saldo,
+  ultimoAbono,
+}: {
+  deudorId: string;
+  nombre: string;
+  saldo: number;
+  ultimoAbono: string | null;
+}) {
+  const [estado, setEstado] = useState<Estado | null | "sin-red">(null);
+  const [editando, setEditando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  const [cadaDias, setCadaDias] = useState(3);
+  const [nivel, setNivel] = useState(1);
+  const [escalar, setEscalar] = useState(true);
+  const [escalarCada, setEscalarCada] = useState(2);
+  const [fin, setFin] = useState<Fin>("manual");
+  const [terminaEn, setTerminaEn] = useState("");
+  const [maxMensajes, setMaxMensajes] = useState("6");
+  const [pausarAlResponder, setPausarAlResponder] = useState(true);
+
+  const url = `/api/deudores/${deudorId}/cobranza`;
+
+  const cargar = useCallback(async () => {
+    try {
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) throw new Error();
+      setEstado((await r.json()) as Estado);
+    } catch {
+      setEstado("sin-red");
+    }
+  }, [url]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  async function llamar(method: "PUT" | "PATCH", body: unknown) {
+    setGuardando(true);
+    setError(null);
+    try {
+      const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(j?.error ?? "No se pudo guardar");
+      setEstado(j as Estado);
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo guardar (¿sin señal?)");
+      return false;
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  // Al abrir el detalle, las respuestas quedan como leídas.
+  const haySinLeer = estado && estado !== "sin-red" && estado.respuestas.some((r) => !r.leida);
+  useEffect(() => {
+    if (!haySinLeer) return;
+    void fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "leidas" }) });
+  }, [haySinLeer, url]);
+
+  function abrirEditor() {
+    const c = estado && estado !== "sin-red" ? estado.cobranza : null;
+    if (c && c.estado !== "TERMINADA") {
+      setCadaDias(c.cadaDias);
+      setNivel(c.nivelInicial);
+      setEscalar(!!c.escalarCada);
+      setEscalarCada(c.escalarCada ?? 2);
+      setFin(c.terminaEn ? "fecha" : c.maxMensajes ? "mensajes" : "manual");
+      setTerminaEn(c.terminaEn ? c.terminaEn.slice(0, 10) : "");
+      setMaxMensajes(String(c.maxMensajes ?? 6));
+      setPausarAlResponder(c.pausarAlResponder);
+    }
+    setError(null);
+    setEditando(true);
+  }
+
+  async function guardar() {
+    const ok = await llamar("PUT", {
+      cadaDias,
+      nivelInicial: nivel,
+      escalarCada: escalar && nivel < 3 ? escalarCada : null,
+      fin,
+      terminaEn: fin === "fecha" ? terminaEn || null : null,
+      maxMensajes: fin === "mensajes" ? Number(maxMensajes) || null : null,
+      pausarAlResponder,
+    });
+    if (ok) setEditando(false);
+  }
+
+  if (estado === null) return null;
+  if (estado === "sin-red") {
+    return <p className="text-center text-xs text-muted-foreground">Cobranza insistente: necesita conexión.</p>;
+  }
+
+  const c = estado.cobranza;
+  const enCurso = c && c.estado !== "TERMINADA";
+  const ejemplo = (n: number) =>
+    textoCobranza({
+      nivel: n,
+      nombre,
+      saldo,
+      ultimoAbono: ultimoAbono ? new Date(ultimoAbono) : null,
+      deudaDesde: new Date(estado.deudaDesde),
+      hoy: new Date(),
+    });
+
+  return (
+    <Card className={cn(enCurso && c?.estado === "ACTIVA" && "border-amber-500/50")}>
+      <CardContent className="space-y-3 p-4 text-sm">
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 font-medium">
+            <MessageSquareWarning className="size-4" /> Cobranza insistente
+          </p>
+          {c && (
+            <span
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs",
+                c.estado === "ACTIVA" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+                c.estado === "PAUSADA" && "bg-muted text-muted-foreground",
+                c.estado === "TERMINADA" && "bg-muted text-muted-foreground"
+              )}
+            >
+              {c.estado === "ACTIVA" ? "Activa" : c.estado === "PAUSADA" ? "En pausa" : "Terminada"}
+            </span>
+          )}
+        </div>
+
+        {c && !editando && (
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <p>
+              Cada {c.cadaDias} día{c.cadaDias === 1 ? "" : "s"} · {NIVELES[c.nivelInicial - 1].nombre}
+              {c.escalarCada ? `, sube cada ${c.escalarCada} mensaje${c.escalarCada === 1 ? "" : "s"}` : ""}
+              {c.terminaEn ? ` · hasta el ${fechaCorta(c.terminaEn)}` : c.maxMensajes ? ` · máximo ${c.maxMensajes} mensajes` : ""}
+            </p>
+            <p>
+              Enviados: {c.enviados}
+              {c.ultimoEnvio && ` · último ${fechaHora(c.ultimoEnvio)}`}
+              {c.proximo && ` · siguiente ${fechaCorta(c.proximo)}`}
+            </p>
+            {c.motivo && <p>{c.motivo}</p>}
+          </div>
+        )}
+
+        {estado.aviso && enCurso && <p className="text-xs text-amber-700 dark:text-amber-400">{estado.aviso}</p>}
+
+        {!editando && (
+          <div className="flex flex-wrap gap-2">
+            {!enCurso && (
+              <Button size="sm" disabled={!!estado.impedimento} onClick={abrirEditor}>
+                <MessageSquareWarning className="size-4" /> {c ? "Volver a iniciar" : "Iniciar cobranza"}
+              </Button>
+            )}
+            {enCurso && (
+              <>
+                {c.estado === "ACTIVA" ? (
+                  <Button size="sm" variant="outline" disabled={guardando} onClick={() => void llamar("PATCH", { accion: "pausar" })}>
+                    <Pause className="size-4" /> Pausar
+                  </Button>
+                ) : (
+                  <Button size="sm" disabled={guardando} onClick={() => void llamar("PATCH", { accion: "reanudar" })}>
+                    <Play className="size-4" /> Reanudar
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" disabled={guardando} onClick={abrirEditor}>
+                  Ajustar
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={guardando}
+                  onClick={async () => {
+                    if (await confirmar("¿Detener la cobranza de este deudor?", { aceptar: "Detener", peligro: true })) {
+                      void llamar("PATCH", { accion: "detener" });
+                    }
+                  }}
+                >
+                  <Square className="size-4" /> Detener
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+        {estado.impedimento && !enCurso && <p className="text-xs text-muted-foreground">{estado.impedimento}</p>}
+
+        {editando && (
+          <div className="space-y-4 border-t pt-3">
+            <div className="space-y-1.5">
+              <Label>Cada cuánto</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {DIAS_POSIBLES.map((d) => (
+                  <Button key={d} type="button" size="sm" variant={cadaDias === d ? "default" : "outline"} onClick={() => setCadaDias(d)}>
+                    {d === 1 ? "Diario" : `${d} días`}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Intensidad</Label>
+              <div className="space-y-2">
+                {NIVELES.map((n) => (
+                  <button
+                    key={n.nivel}
+                    type="button"
+                    onClick={() => setNivel(n.nivel)}
+                    className={cn(
+                      "w-full rounded-md border p-2 text-left",
+                      nivel === n.nivel ? "border-primary bg-primary/5" : "border-border"
+                    )}
+                  >
+                    <div className="text-xs font-medium">{n.nombre}</div>
+                    <div className="mt-1 whitespace-pre-line text-xs text-muted-foreground">
+                      {ejemplo(n.nivel).replace(/\*/g, "")}
+                    </div>
+                  </button>
+                ))}
+              </div>
+              {nivel < 3 && (
+                <label className="flex flex-wrap items-center gap-2 text-xs">
+                  <input type="checkbox" checked={escalar} onChange={(e) => setEscalar(e.target.checked)} />
+                  Subir de intensidad cada
+                  <Input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={escalarCada}
+                    disabled={!escalar}
+                    onChange={(e) => setEscalarCada(Math.max(1, Math.min(10, Number(e.target.value) || 1)))}
+                    className="h-8 w-16"
+                  />
+                  mensajes
+                </label>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Cuándo parar</Label>
+              <p className="text-xs text-muted-foreground">Siempre se detiene sola cuando liquida la deuda.</p>
+              {(
+                [
+                  ["manual", "Hasta que yo la detenga"],
+                  ["fecha", "En una fecha"],
+                  ["mensajes", "Después de cierto número de mensajes"],
+                ] as const
+              ).map(([valor, texto]) => (
+                <label key={valor} className="flex items-center gap-2 text-xs">
+                  <input type="radio" name="fin" checked={fin === valor} onChange={() => setFin(valor)} />
+                  {texto}
+                </label>
+              ))}
+              {fin === "fecha" && <FechaInput id="termina" value={terminaEn} onChange={setTerminaEn} />}
+              {fin === "mensajes" && (
+                <Input type="number" min={1} max={60} value={maxMensajes} onChange={(e) => setMaxMensajes(e.target.value)} className="w-24" />
+              )}
+            </div>
+
+            <label className="flex items-start gap-2 text-xs">
+              <input type="checkbox" checked={pausarAlResponder} onChange={(e) => setPausarAlResponder(e.target.checked)} />
+              Pausar cuando el deudor responda (te llega una notificación siempre que responda)
+            </label>
+
+            <p className="text-xs text-muted-foreground">
+              Salen desde tu WhatsApp automático, en su horario de envío. El primer mensaje sale hoy.
+            </p>
+            {error && <p className="text-xs text-destructive">{error}</p>}
+            <div className="flex gap-2">
+              <Button size="sm" disabled={guardando} onClick={() => void guardar()}>
+                {enCurso ? "Guardar cambios" : "Iniciar cobranza"}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setEditando(false)}>
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        )}
+        {!editando && error && <p className="text-xs text-destructive">{error}</p>}
+
+        {estado.respuestas.length > 0 && (
+          <div className="space-y-2 border-t pt-3">
+            <p className="flex items-center gap-1.5 text-xs font-medium">
+              <MessageCircleReply className="size-4" /> Respuestas
+            </p>
+            {estado.respuestas.map((r) => (
+              <div key={r.id} className={cn("rounded-md bg-muted/50 p-2 text-xs", !r.leida && "ring-1 ring-primary")}>
+                <div className="whitespace-pre-line">{r.texto}</div>
+                <div className="mt-1 text-[11px] text-muted-foreground">{fechaHora(r.recibidaEn)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

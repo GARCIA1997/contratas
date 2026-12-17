@@ -227,9 +227,17 @@ Monitor → WhatsApp → detalle del número → **Ajustes de envío** (`src/lib
 
 ### 5.6 Sin opción de baja
 
-Desde v5.2.0 no existe la baja por respuesta: los mensajes no invitan a responder "NO" y el worker no procesa mensajes entrantes. Las respuestas las atiende el dueño en su teléfono. La tabla `OptOutWhatsApp` y el tipo `CONFIRMACION_BAJA` quedan en la base sin uso.
+Desde v5.2.0 no existe la baja por respuesta: los mensajes no invitan a responder "NO" y el worker no procesa mensajes entrantes (la única excepción, desde v5.10.0, son las respuestas de deudores con cobranza insistente: ver 5.7). Las respuestas las atiende el dueño en su teléfono. La tabla `OptOutWhatsApp` y el tipo `CONFIRMACION_BAJA` quedan en la base sin uso.
 
 **Riesgo aceptado:** quien no quiere los mensajes solo puede bloquear o reportar el número, y eso pesa contra la reputación de la línea. La campaña de presentación ya no tiene el freno automático por bajas.
+
+### 5.7 Cobranza insistente (v5.10.0)
+
+Por deudor, desde su detalle (solo administradores): mensajes firmes y recurrentes por WhatsApp (`CobranzaDeudor`, tipo de mensaje `COBRANZA`).
+
+- **Configuración:** cada 1, 2, 3, 5 o 7 días; nivel inicial (1 Firme, 2 Urgente, 3 Requerimiento formal) y, opcional, subir un nivel cada N mensajes; fin manual, en una fecha o tras N mensajes. Siempre termina sola al liquidar la deuda. Textos en `src/lib/whatsapp-auto/cobranza.ts` (`textoCobranza`): firmes, sin amenazas, exhibición ni terceros (ley de cobranza y reportes de spam).
+- **Envío:** el programador (`programarCobranzas`, cada hora) encola uno a la vez con clave `cobranza:{id}:{n}`; sale en el horario y con el cupo de la cuenta, y solo si el automático está encendido y sin pausa (no depende del interruptor "Recordatorio a deudores"). Un deudor con cobranza activa o en pausa no recibe el recordatorio quincenal normal.
+- **Respuestas:** `worker/whatsapp/respuestas.ts` escucha `messages.upsert` y **solo** guarda los mensajes de teléfonos de deudores con cobranza activa o en pausa (`RespuestaDeudor`); el número real sale de `remoteJidAlt` o del mapa LID de Baileys. Si se configuró, pausa la cobranza y cancela lo que estaba en cola. El cron de alertas (cada 5 min) manda la notificación push a los administradores del espacio. Todo lo demás que llega se sigue ignorando.
 
 ### 5.7 Seguridad general
 
