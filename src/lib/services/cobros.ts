@@ -27,6 +27,8 @@ export type CuotaVencidaItem = {
   saldoContrata?: number;
   beneficiarioId?: string | null;
   beneficiario?: string | null;
+  /** Lo abonado a la cuota al leerla (uso interno del servidor: solo cobra si sigue igual). */
+  abonadoAntes?: number;
 };
 
 export type PreviewCobroVencidas = {
@@ -74,6 +76,7 @@ export async function previewCobroVencidas(
         numCuotas: c.pagos.length,
         fechaProgramada: p.fechaProgramada.toISOString(),
         pendiente,
+        abonadoAntes: p.montoAbonado,
         montoContrata: c.monto,
         saldoContrata: saldoPendiente(c.pagos, c.abono),
         beneficiarioId: c.beneficiario?.id ?? null,
@@ -198,7 +201,9 @@ export async function ejecutarCobroVencidas(
     () =>
       items.map((i) =>
         prisma.pago.update({
-          where: { id: i.pagoId },
+          // Solo si la cuota sigue pendiente: el mismo cobro enviado 3 veces en el
+          // mismo segundo la cobraba 3 veces (pasó el 30-nov).
+          where: { id: i.pagoId, pagado: false, montoAbonado: i.abonadoAntes ?? 0 },
           data: {
             montoAbonado: { increment: i.pendiente },
             pagado: true,

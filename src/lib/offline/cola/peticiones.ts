@@ -173,5 +173,12 @@ const PETICIONES: Record<
 };
 
 export function peticionDe(op: OperacionCola): Peticion {
-  return PETICIONES[op.type](op.payload);
+  const peticion = PETICIONES[op.type](op.payload);
+  // De qué botón de qué pantalla salió el movimiento (rastreo en el monitor).
+  const origen = typeof op.payload.origen === "string" ? op.payload.origen : null;
+  if (!origen) return peticion;
+  return {
+    ...peticion,
+    init: { ...peticion.init, headers: { ...(peticion.init.headers as Record<string, string> | undefined), "X-Origen": origen } },
+  };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -20,6 +20,7 @@ import {
   getCitasPendientes,
 } from "@/lib/offline/repo";
 import { enqueue, espacioEnCola } from "@/lib/offline/queue";
+import { db } from "@/lib/offline/db";
 import { LimiteOfflineError } from "@/lib/offline/modo-local";
 import { linkWhatsApp } from "@/lib/whatsapp";
 import { useReciboAutomatico } from "@/lib/whatsapp-auto/use-recibo-automatico";
@@ -182,6 +183,7 @@ function Parada({
               clienteNombre={parada.nombre}
               telefono={parada.telefono}
               size="sm"
+              origen="ruta"
             />
           ) : (
             // Sin ownerId todavía (claims cargando) se deja la celda vacía
@@ -199,6 +201,19 @@ function Parada({
       </CardContent>
     </Card>
   );
+}
+
+/** Lo que le falta HOY a una cuota según la copia del teléfono (null = no se encontró). */
+async function pendienteActual(contrataId: string, numeroCuota: number): Promise<number | null> {
+  if (!db) return null;
+  const [contrata, pagos] = await Promise.all([
+    db.contratas.get(contrataId),
+    db.pagos.where("contrataId").equals(contrataId).toArray(),
+  ]);
+  const pago = pagos.find((p) => p.numeroCuota === numeroCuota);
+  if (!contrata || !pago) return null;
+  if (pago.pagado) return 0;
+  return Math.round((contrata.abono - pago.montoAbonado) * 100) / 100;
 }
 
 export default function RutaDelDiaPage() {
@@ -262,8 +277,13 @@ export default function RutaDelDiaPage() {
   // flotante (el popup ya se cerró).
   const [seguimiento, setSeguimiento] = useState<{ parada: ParadaRuta; claves: string[] } | null>(null);
   const [cobrandoId, setCobrandoId] = useState<string | null>(null);
+  // Candado síncrono: dos toques a "Cobrado" antes del siguiente render
+  // encolaban las cuotas dos veces.
+  const cobrando = useRef(false);
 
   async function marcarCobrado(parada: ParadaRuta) {
+    if (cobrando.current) return;
+    cobrando.current = true;
     setConfirmando(null);
     setCobrandoId(parada.clienteId);
     try {
@@ -275,15 +295,22 @@ export default function RutaDelDiaPage() {
       }
       const claves: string[] = [];
       for (const cuota of parada.cuotas) {
+        // Se vuelve a leer la cuota del teléfono justo antes de cobrar: si la
+        // lista estaba desfasada y la cuota ya se pagó (o se abonó parte), no
+        // se cobra otra vez ni se manda de más.
+        const pendiente = await pendienteActual(cuota.contrataId, cuota.numeroCuota);
+        if (pendiente === null || pendiente <= 0) continue;
         const clave = await enqueue(ownerId as string, "contrata.pago.abonar", {
           contrataId: cuota.contrataId,
           numeroCuota: cuota.numeroCuota,
-          monto: cuota.pendiente,
+          monto: Math.min(cuota.pendiente, pendiente),
+          origen: "ruta:cobrado",
         });
         if (clave) claves.push(clave);
       }
       if (reciboAutomatico && parada.telefono) setSeguimiento({ parada, claves });
     } finally {
+      cobrando.current = false;
       setCobrandoId(null);
     }
   }

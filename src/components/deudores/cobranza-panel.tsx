@@ -11,7 +11,7 @@ import { FechaInput } from "@/components/ui/fecha-input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { confirmar } from "@/lib/dialogo";
-import { DIAS_POSIBLES, NIVELES, textoCobranza } from "@/lib/whatsapp-auto/cobranza";
+import { DIAS_POSIBLES, MINUTOS_POSIBLES, NIVELES, etiquetaIntervalo, textoCobranza } from "@/lib/whatsapp-auto/cobranza";
 
 type Estado = {
   impedimento: string | null;
@@ -20,6 +20,7 @@ type Estado = {
   cobranza: {
     estado: "ACTIVA" | "PAUSADA" | "TERMINADA";
     cadaDias: number;
+    cadaMinutos: number | null;
     nivelInicial: number;
     escalarCada: number | null;
     terminaEn: string | null;
@@ -60,6 +61,8 @@ export function CobranzaPanel({
   const [guardando, setGuardando] = useState(false);
 
   const [cadaDias, setCadaDias] = useState(3);
+  const [unidad, setUnidad] = useState<"dias" | "minutos">("dias");
+  const [cadaMinutos, setCadaMinutos] = useState(60);
   const [nivel, setNivel] = useState(1);
   const [escalar, setEscalar] = useState(true);
   const [escalarCada, setEscalarCada] = useState(2);
@@ -112,6 +115,8 @@ export function CobranzaPanel({
     const c = estado && estado !== "sin-red" ? estado.cobranza : null;
     if (c && c.estado !== "TERMINADA") {
       setCadaDias(c.cadaDias);
+      setUnidad(c.cadaMinutos ? "minutos" : "dias");
+      setCadaMinutos(c.cadaMinutos ?? 60);
       setNivel(c.nivelInicial);
       setEscalar(!!c.escalarCada);
       setEscalarCada(c.escalarCada ?? 2);
@@ -127,6 +132,7 @@ export function CobranzaPanel({
   async function guardar() {
     const ok = await llamar("PUT", {
       cadaDias,
+      cadaMinutos: unidad === "minutos" ? cadaMinutos : null,
       nivelInicial: nivel,
       escalarCada: escalar && nivel < 3 ? escalarCada : null,
       fin,
@@ -178,14 +184,14 @@ export function CobranzaPanel({
         {c && !editando && (
           <div className="space-y-1 text-xs text-muted-foreground">
             <p>
-              Cada {c.cadaDias} día{c.cadaDias === 1 ? "" : "s"} · {NIVELES[c.nivelInicial - 1].nombre}
+              {etiquetaIntervalo(c).replace(/^./, (l) => l.toUpperCase())} · {NIVELES[c.nivelInicial - 1].nombre}
               {c.escalarCada ? `, sube cada ${c.escalarCada} mensaje${c.escalarCada === 1 ? "" : "s"}` : ""}
               {c.terminaEn ? ` · hasta el ${fechaCorta(c.terminaEn)}` : c.maxMensajes ? ` · máximo ${c.maxMensajes} mensajes` : ""}
             </p>
             <p>
               Enviados: {c.enviados}
               {c.ultimoEnvio && ` · último ${fechaHora(c.ultimoEnvio)}`}
-              {c.proximo && ` · siguiente ${fechaCorta(c.proximo)}`}
+              {c.proximo && ` · siguiente ${c.cadaMinutos ? fechaHora(c.proximo) : fechaCorta(c.proximo)}`}
             </p>
             {c.motivo && <p>{c.motivo}</p>}
           </div>
@@ -236,13 +242,33 @@ export function CobranzaPanel({
           <div className="space-y-4 border-t pt-3">
             <div className="space-y-1.5">
               <Label>Cada cuánto</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {DIAS_POSIBLES.map((d) => (
-                  <Button key={d} type="button" size="sm" variant={cadaDias === d ? "default" : "outline"} onClick={() => setCadaDias(d)}>
-                    {d === 1 ? "Diario" : `${d} días`}
-                  </Button>
-                ))}
+              <div className="flex gap-1.5">
+                <Button type="button" size="sm" variant={unidad === "dias" ? "secondary" : "ghost"} onClick={() => setUnidad("dias")}>
+                  Por días
+                </Button>
+                <Button type="button" size="sm" variant={unidad === "minutos" ? "secondary" : "ghost"} onClick={() => setUnidad("minutos")}>
+                  Por minutos
+                </Button>
               </div>
+              <div className="flex flex-wrap gap-1.5">
+                {unidad === "dias"
+                  ? DIAS_POSIBLES.map((d) => (
+                      <Button key={d} type="button" size="sm" variant={cadaDias === d ? "default" : "outline"} onClick={() => setCadaDias(d)}>
+                        {d === 1 ? "Diario" : `${d} días`}
+                      </Button>
+                    ))
+                  : MINUTOS_POSIBLES.map((m) => (
+                      <Button key={m} type="button" size="sm" variant={cadaMinutos === m ? "default" : "outline"} onClick={() => setCadaMinutos(m)}>
+                        {m < 60 ? `${m} min` : m === 60 ? "1 hora" : `${m / 60} horas`}
+                      </Button>
+                    ))}
+              </div>
+              {unidad === "minutos" && (
+                <p className="text-xs text-muted-foreground">
+                  Solo sale dentro del horario de envío de tu WhatsApp y cuenta para el tope diario. Intervalos muy cortos
+                  hacen más probable que el deudor reporte el número como spam: pon un máximo de mensajes o una fecha de fin.
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">

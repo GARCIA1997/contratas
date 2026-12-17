@@ -23,7 +23,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       req,
       user.ownerId,
       `contratas/${params.id}/pagos/${numeroCuota}/abonar`,
-      () => abonarPago(user.ownerId, params.id, numeroCuota, monto)
+      () => abonarPago(user.ownerId, params.id, numeroCuota, monto),
+      { monto }
     );
     return NextResponse.json(contrata);
   } catch (error) {

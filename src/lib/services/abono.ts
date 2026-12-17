@@ -312,6 +312,7 @@ export async function ejecutarAbonoParcial(
   }));
 
   const resultado = distribuirAbono(paraAbono, monto, hoy);
+  const abonadoAntes = new Map(paraAbono.flatMap((c) => c.pagos.map((p) => [p.id, p.montoAbonado] as const)));
   if (resultado.aplicaciones.length === 0) {
     throw new HttpError(400, "No hay cuotas pendientes para abonar");
   }
@@ -336,7 +337,8 @@ export async function ejecutarAbonoParcial(
     () =>
       resultado.aplicaciones.map((a) =>
         prisma.pago.update({
-          where: { id: a.pagoId },
+          // Solo si la cuota sigue como se leyó: el mismo abono enviado dos veces a la vez no se aplica dos veces.
+          where: { id: a.pagoId, pagado: false, montoAbonado: abonadoAntes.get(a.pagoId) ?? 0 },
           data: {
             montoAbonado: { increment: a.montoAplicado },
             ...(a.quedaPagada ? { pagado: true, fechaPago: ahora } : {}),

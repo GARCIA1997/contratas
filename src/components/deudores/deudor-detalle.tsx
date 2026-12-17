@@ -1,7 +1,7 @@
 "use client";
 
 import { modoLocalActivo } from "@/lib/offline/modo-local";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { format } from "date-fns";
@@ -81,13 +81,20 @@ export function DeudorDetalle({
   const [notas, setNotas] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  // Candado síncrono contra el doble toque en "Agregar abono".
+  const enCurso = useRef(false);
 
   async function agregarAbono(e: React.FormEvent) {
     e.preventDefault();
+    if (enCurso.current) return;
     setError(null);
     const montoNum = parseFloat(monto);
     if (!montoNum || montoNum <= 0) return setError("Monto inválido");
+    if (montoNum > saldo + 0.01) {
+      return setError(`El abono es mayor al saldo (${formatMoneda(saldo)}). Revisa la cantidad.`);
+    }
 
+    enCurso.current = true;
     setGuardando(true);
     try {
       if (ownerId) {
@@ -119,6 +126,7 @@ export function DeudorDetalle({
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo registrar el abono");
     } finally {
+      enCurso.current = false;
       setGuardando(false);
     }
   }

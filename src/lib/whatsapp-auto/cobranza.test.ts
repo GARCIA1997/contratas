@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decidirCobranza, esquemaCobranza, nivelSiguiente, proximoEnvio, telefonoRemitente, textoCobranza, textoEntrante } from "./cobranza";
+import { decidirCobranza, esquemaCobranza, etiquetaIntervalo, nivelSiguiente, proximoEnvio, telefonoRemitente, textoCobranza, textoEntrante } from "./cobranza";
 
 const local = (ymd: string, h = 12) => {
   const [y, m, d] = ymd.split("-").map(Number);
@@ -24,6 +24,34 @@ describe("decidirCobranza", () => {
     const c = { ...base, enviados: 1, ultimoEnvio: local("2026-12-10", 10) };
     expect(decidirCobranza(c, 1000, local("2026-12-12"))).toEqual({ accion: "esperar" });
     expect(decidirCobranza(c, 1000, local("2026-12-13"))).toEqual({ accion: "enviar", nivel: 1 });
+  });
+  it("por minutos: espera exactamente el intervalo, aunque sea el mismo día", () => {
+    const c = { ...base, cadaMinutos: 30, enviados: 1, ultimoEnvio: local("2026-12-10", 10) };
+    const a = (h: number, m: number) => new Date(2026, 11, 10, h, m);
+    expect(decidirCobranza(c, 1000, a(10, 29))).toEqual({ accion: "esperar" });
+    expect(decidirCobranza(c, 1000, a(10, 30))).toEqual({ accion: "enviar", nivel: 1 });
+    expect(proximoEnvio(c, a(10, 5))).toEqual(a(10, 30));
+    // Si ya pasó la hora (fuera de horario, worker apagado), el siguiente es "ahora", no en el pasado.
+    expect(proximoEnvio(c, a(15, 0))).toEqual(a(15, 0));
+  });
+  it("por minutos: el tope de mensajes y la liquidación lo detienen igual", () => {
+    const c = { ...base, cadaMinutos: 15, maxMensajes: 4, enviados: 4, ultimoEnvio: local("2026-12-10", 10) };
+    expect(decidirCobranza(c, 1000, local("2026-12-10", 11)).accion).toBe("terminar");
+    expect(decidirCobranza({ ...c, maxMensajes: null }, 0, local("2026-12-10", 11)).accion).toBe("terminar");
+  });
+  it("esquema: acepta solo los intervalos en minutos ofrecidos", () => {
+    const ok = { cadaDias: 1, nivelInicial: 1, escalarCada: null, fin: "manual", pausarAlResponder: true };
+    expect(esquemaCobranza.parse({ ...ok, cadaMinutos: 30 }).cadaMinutos).toBe(30);
+    expect(esquemaCobranza.parse(ok).cadaMinutos).toBeNull();
+    expect(() => esquemaCobranza.parse({ ...ok, cadaMinutos: 1 })).toThrow();
+    expect(() => esquemaCobranza.parse({ ...ok, cadaMinutos: 7 })).toThrow();
+  });
+  it("etiqueta del intervalo", () => {
+    expect(etiquetaIntervalo({ cadaDias: 3, cadaMinutos: 15 })).toBe("cada 15 minutos");
+    expect(etiquetaIntervalo({ cadaDias: 3, cadaMinutos: 60 })).toBe("cada hora");
+    expect(etiquetaIntervalo({ cadaDias: 3, cadaMinutos: 120 })).toBe("cada 2 horas");
+    expect(etiquetaIntervalo({ cadaDias: 1, cadaMinutos: null })).toBe("diario");
+    expect(etiquetaIntervalo({ cadaDias: 5 })).toBe("cada 5 días");
   });
   it("sube de nivel cada N mensajes, con tope en 3", () => {
     expect(nivelSiguiente({ nivelInicial: 1, escalarCada: 2, enviados: 0 })).toBe(1);

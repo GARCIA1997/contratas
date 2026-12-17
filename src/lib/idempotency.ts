@@ -43,17 +43,28 @@ export async function withIdempotency<T>(
   req: NextRequest,
   ownerId: string,
   endpoint: string,
-  run: () => Promise<T>
+  run: () => Promise<T>,
+  /** Qué se pidió (p. ej. { monto }): queda con la operación para rastrearla en el monitor. */
+  solicitud?: Record<string, unknown>
 ): Promise<T> {
   const key = req.headers.get("Idempotency-Key");
   if (!key) return run();
+  // Pantalla y botón de donde salió (lo manda la app; versiones viejas no).
+  const origen = req.headers.get("X-Origen")?.slice(0, 80) || null;
   // El recibo automático de WhatsApp usa esta misma key como clave única.
   // Hora en que la cola offline capturó la operación (fecha del recibo).
   const ejecutar = () => conClaveOperacion(key, run, req.headers.get("X-Fecha-Captura"));
 
   try {
     await prisma.processedOperation.create({
-      data: { id: key, ownerId, endpoint, completada: false },
+      data: {
+        id: key,
+        ownerId,
+        endpoint,
+        completada: false,
+        origen,
+        ...(solicitud ? { solicitud: solicitud as object } : {}),
+      },
     });
   } catch {
     // La key ya existe: o alguien la está ejecutando ahora, o ya terminó.

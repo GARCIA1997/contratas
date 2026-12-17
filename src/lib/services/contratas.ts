@@ -17,6 +17,7 @@ import {
   revertirRecibos,
 } from "@/lib/whatsapp-auto/recibos";
 import { anclarFechaCliente } from "@/lib/fechas";
+import { repartirAbonoCuota, mensajeRechazoAbono } from "@/lib/abono-cuota";
 import { mensajeEntrega, type DescuentosEntrega } from "@/lib/mensajes-whatsapp";
 
 export type ContrataConDatos = Prisma.ContrataGetPayload<{
@@ -427,13 +428,17 @@ export async function togglePago(
   numeroCuota: number
 ): Promise<ContrataConDatos> {
   const contrata = await getContrata(ownerId, contrataId);
+  if (contrata.convertidaADeuda) {
+    throw new HttpError(409, "Esta contrata ya se pasó a Deudores: registra el abono en el deudor.");
+  }
   const pago = contrata.pagos.find((p) => p.numeroCuota === numeroCuota);
   if (!pago) throw new HttpError(404, "Cuota no encontrada");
 
   const pagado = !pago.pagado;
   const escritura = () => [
     prisma.pago.update({
-      where: { id: pago.id },
+      // Solo si la cuota sigue como se leyó (dos toques al mismo tiempo no la alternan dos veces).
+      where: { id: pago.id, pagado: pago.pagado, montoAbonado: pago.montoAbonado },
       data: {
         pagado,
         fechaPago: pagado ? new Date() : null,
@@ -463,8 +468,6 @@ export async function togglePago(
   return getContrata(ownerId, contrataId);
 }
 
-const EPSILON = 0.01;
-
 /**
  * Registra un abono (parcial o total) sobre una cuota. Suma al monto ya
  * abonado; la cuota queda "pagado" cuando el acumulado alcanza el abono
@@ -478,32 +481,46 @@ export async function abonarPago(
 ): Promise<ContrataConDatos> {
   if (monto <= 0) throw new HttpError(400, "El abono debe ser mayor a 0");
   const contrata = await getContrata(ownerId, contrataId);
-  const pago = contrata.pagos.find((p) => p.numeroCuota === numeroCuota);
-  if (!pago) throw new HttpError(404, "Cuota no encontrada");
-
-  const nuevoMonto = Math.round((pago.montoAbonado + monto) * 100) / 100;
-  const pagado = nuevoMonto >= contrata.abono - EPSILON;
+  // Pantalla desfasada: la contrata ya pasó a Deudores y su saldo vive en el
+  // deudor; cobrar aquí lo contaría dos veces.
+  if (contrata.convertidaADeuda) {
+    throw new HttpError(409, "Esta contrata ya se pasó a Deudores: registra el abono en el deudor.");
+  }
+  // Ya pagada → se rechaza (segundo toque); sobrante → a las siguientes cuotas.
+  const reparto = repartirAbonoCuota(contrata.pagos, contrata.abono, numeroCuota, monto);
+  if (!reparto.ok) {
+    throw new HttpError(reparto.motivo === "sin_cuota" ? 404 : 409, mensajeRechazoAbono(reparto, numeroCuota));
+  }
+  const { aplicaciones } = reparto;
+  const ahora = new Date();
 
   const recibo = await prepararReciboCobro({
     ownerId,
     cliente: contrata.cliente,
-    pagoIds: [pago.id],
+    pagoIds: aplicaciones.map((a) => a.pagoId),
     armar: () => ({
       total: monto,
-      contratas: [cobroDeContrata(contrata, [{ numeroCuota, monto, quedaPagada: pagado }])],
+      contratas: [
+        cobroDeContrata(
+          contrata,
+          aplicaciones.map((a) => ({ numeroCuota: a.numeroCuota, monto: a.montoAplicado, quedaPagada: a.quedaPagada }))
+        ),
+      ],
     }),
   });
   await guardarCobro(
-    () => [
-      prisma.pago.update({
-        where: { id: pago.id },
-        data: {
-          montoAbonado: nuevoMonto,
-          pagado,
-          fechaPago: pagado ? new Date() : pago.fechaPago,
-        },
-      }),
-    ],
+    () =>
+      aplicaciones.map((a) =>
+        // Solo si la cuota sigue como se leyó: dos envíos al mismo tiempo no la cobran dos veces.
+        prisma.pago.update({
+          where: { id: a.pagoId, montoAbonado: a.previo.montoAbonado, pagado: a.previo.pagado },
+          data: {
+            montoAbonado: Math.round((a.previo.montoAbonado + a.montoAplicado) * 100) / 100,
+            pagado: a.quedaPagada,
+            ...(a.quedaPagada ? { fechaPago: ahora } : {}),
+          },
+        })
+      ),
     recibo
   );
   return getContrata(ownerId, contrataId);

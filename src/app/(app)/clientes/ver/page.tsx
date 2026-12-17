@@ -248,6 +248,7 @@ export default function ClientePerfilPage() {
               ownerId={ownerId}
               clienteNombre={perfil.nombre}
               enFila
+              origen="cliente"
             />
           )}
 
@@ -260,6 +261,7 @@ export default function ClientePerfilPage() {
               ownerId={ownerId}
               clienteNombre={perfil.nombre}
               enFila
+              origen="cliente"
             />
           )}
 

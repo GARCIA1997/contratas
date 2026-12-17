@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { CircleDollarSign, MessageCircle } from "lucide-react";
@@ -47,7 +47,10 @@ export function CobroVencido({
   ownerId,
   enFila = false,
   clienteNombre,
+  origen = "cliente",
 }: {
+  /** Pantalla desde la que se cobra: se guarda con el movimiento (rastreo). */
+  origen?: string;
   /** Para nombrar al titular al elegir personas (función "beneficiarios"). */
   clienteNombre?: string;
   clienteId: string;
@@ -81,6 +84,11 @@ export function CobroVencido({
   // con la misma key hace que el servidor devuelva el resultado ya
   // registrado en vez de cobrar dos veces.
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
+  // Candado y clave síncronos: con estado de React, tres toques en el mismo
+  // instante generaban tres claves distintas y el cobro se registró 3 veces
+  // (Merari Vela, 30-nov). Con la ref, el 2.º y 3.º toque no hacen nada.
+  const enCurso = useRef(false);
+  const claveRef = useRef<string | null>(null);
   // Función "beneficiarios": de quién se cobra (todas marcadas = pago completo).
   const conBeneficiarios = useFuncion("beneficiarios");
   const [eligiendo, setEligiendo] = useState<Persona<CuotaVencidaItem>[] | null>(null);
@@ -93,6 +101,7 @@ export function CobroVencido({
 
   /** Con beneficiarios se elige de quién; sin ellos, la confirmación de siempre. */
   async function solicitarCobro() {
+    if (enCurso.current) return;
     if (idempotencyKey !== null) return cobrar({ esReintento: true, personas: personasCobro });
     if (conBeneficiarios && ownerId) {
       const items = await itemsCobroVencido(ownerId, clienteId, new Date());
@@ -109,6 +118,19 @@ export function CobroVencido({
   async function cobrar(opts?: { esReintento?: boolean; personas?: string[]; yaConfirmado?: boolean }) {
     const personas = opts?.personas;
     setPersonasCobro(personas);
+    if (enCurso.current) return;
+    enCurso.current = true;
+    try {
+      await cobrarUnaVez(opts, personas);
+    } finally {
+      enCurso.current = false;
+    }
+  }
+
+  async function cobrarUnaVez(
+    opts: { esReintento?: boolean; personas?: string[]; yaConfirmado?: boolean } | undefined,
+    personas: string[] | undefined
+  ) {
     if (!opts?.esReintento && !opts?.yaConfirmado) {
       const ok = await confirmar(
         `Vas a registrar el pago completo de ${cuotas} cuota(s) por un total de ${formatMoneda(total)} (incluye vencidas y próximas a vencer). ¿Confirmar?`
@@ -122,12 +144,17 @@ export function CobroVencido({
       // efecto optimista marca las cuotas como pagadas y ya no habría nada
       // que desglosar. Sale de Dexie (ver getCobroVencidoDetalle).
       const detalle = ownerId ? await getCobroVencidoDetalle(ownerId, clienteId, new Date(), personas) : null;
-      const clave = idempotencyKey ?? crypto.randomUUID();
+      const clave = (claveRef.current ??= idempotencyKey ?? crypto.randomUUID());
       setIdempotencyKey(clave);
       const r = await guardarOperacion<ResultadoCobroVencidas>({
         ownerId,
         clave,
-        lote: [{ type: "cliente.cobrarVencidas", payload: { clienteId, ...(personas ? { personas } : {}) } }],
+        lote: [
+          {
+            type: "cliente.cobrarVencidas",
+            payload: { clienteId, ...(personas ? { personas } : {}), origen: `${origen}:cobrar-pendiente` },
+          },
+        ],
       });
       if (personas && ownerId) {
         // Solo se cobró a algunas personas: lo demás sigue pendiente.
@@ -234,6 +261,7 @@ export function CobroVencido({
               // Si quedó algo por cobrar (se cobró solo a algunas personas),
               // el siguiente cobro es una operación nueva.
               setIdempotencyKey(null);
+              claveRef.current = null;
             }}
           >
             Cerrar

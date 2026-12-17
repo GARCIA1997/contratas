@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { HttpError, requireUser } from "@/lib/session";
+import { etiquetaOrigenCliente } from "@/components/monitor/origen";
 
 /**
  * Datos del monitor de operaciones (/monitor).
@@ -331,6 +332,13 @@ export async function getError(id: string) {
 
 /* ── Actividad (bitácora) ─────────────────────────────────────────────── */
 
+const etiquetaOrigen = etiquetaOrigenCliente;
+
+function montoSolicitado(solicitud: unknown): string | null {
+  const monto = (solicitud as { monto?: unknown } | null)?.monto;
+  return typeof monto === "number" ? `$${monto}` : null;
+}
+
 export type EventoActividad = {
   id: string;
   creadoEn: string;
@@ -350,7 +358,7 @@ export async function getActividad(opts: { desde: Date; tipo?: string; q?: strin
           where: { creadoEn: { gte: opts.desde } },
           orderBy: { creadoEn: "desc" },
           take: limite,
-          select: { id: true, ownerId: true, endpoint: true, completada: true, creadoEn: true },
+          select: { id: true, ownerId: true, endpoint: true, completada: true, creadoEn: true, origen: true, solicitud: true },
         })
       : [],
     quiere("auditoria")
@@ -387,7 +395,7 @@ export async function getActividad(opts: { desde: Date; tipo?: string; q?: strin
       creadoEn: o.creadoEn.toISOString(),
       tipo: "movimiento" as const,
       titulo: etiquetaOperacion(o.endpoint),
-      detalle: o.endpoint,
+      detalle: [etiquetaOrigen(o.origen), montoSolicitado(o.solicitud), o.endpoint].filter(Boolean).join(" · "),
       usuario: nombres.get(o.ownerId) ?? "—",
       ok: o.completada,
     })),

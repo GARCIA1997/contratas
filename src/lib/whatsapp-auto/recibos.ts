@@ -1,3 +1,4 @@
+import { HttpError } from "@/lib/session";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cuotasPendientesAtrasadas, mensajeCobro, mensajeReciboAbonoDeudor, type CobroContrata } from "@/lib/mensajes-whatsapp";
@@ -295,6 +296,21 @@ function esErrorDelRecibo(e: unknown): boolean {
  * a escribir podría cobrar dos veces.
  */
 export async function guardarCobro(escrituras: Escrituras, recibo: ReciboPreparado | null): Promise<void> {
+  try {
+    await guardarCobroSinTraducir(escrituras, recibo);
+  } catch (e) {
+    // Las escrituras de cobro solo actualizan la cuota si sigue como se leyó
+    // (`where` con montoAbonado/pagado). Si otro envío la cambió un instante
+    // antes, Prisma no encuentra el renglón (P2025) y la transacción entera
+    // se deshace: es un cobro repetido, no un error del servidor.
+    if ((e as { code?: string })?.code === "P2025") {
+      throw new HttpError(409, "Estas cuotas cambiaron mientras se guardaba (¿se tocó dos veces?). No se registró de nuevo; revisa la contrata.");
+    }
+    throw e;
+  }
+}
+
+async function guardarCobroSinTraducir(escrituras: Escrituras, recibo: ReciboPreparado | null): Promise<void> {
   if (!recibo) {
     await escribir(escrituras());
     return;
