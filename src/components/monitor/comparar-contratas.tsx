@@ -11,6 +11,7 @@ type Comparacion = { a: ContrataComparada; b: ContrataComparada; minutosEntreCre
 const dia = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" });
 
 const FILAS: { campo: string; valor: (c: ContrataComparada) => string }[] = [
+  { campo: "Para", valor: (c) => c.beneficiario ?? "Titular" },
   { campo: "Tipo", valor: (c) => c.tipo },
   { campo: "Monto", valor: (c) => dinero(c.monto) },
   { campo: "Abono", valor: (c) => dinero(c.abono) },

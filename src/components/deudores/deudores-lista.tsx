@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { coincideBusqueda } from "@/lib/texto";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
@@ -30,8 +31,7 @@ export function DeudoresLista({ deudores }: { deudores: DeudorItem[] }) {
   }, [deudores, router]);
 
   const visibles = useMemo(() => {
-    const filtro = q.trim().toLowerCase();
-    return deudores.filter((d) => d.nombre.toLowerCase().includes(filtro));
+    return deudores.filter((d) => coincideBusqueda(d.nombre, q));
   }, [deudores, q]);
 
   if (deudores.length === 0) {

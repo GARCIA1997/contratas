@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { coincideBusqueda } from "@/lib/texto";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Search } from "lucide-react";
@@ -28,8 +29,7 @@ export function ClientesLista({ clientes }: { clientes: ClienteItem[] }) {
   }, [clientes, router]);
 
   const visibles = useMemo(() => {
-    const filtro = q.trim().toLowerCase();
-    return clientes.filter((c) => c.nombre.toLowerCase().includes(filtro));
+    return clientes.filter((c) => coincideBusqueda(c.nombre, q, [c.telefono]));
   }, [clientes, q]);
 
   if (clientes.length === 0) {

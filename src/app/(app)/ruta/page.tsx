@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { coincideBusqueda } from "@/lib/texto";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -332,9 +333,7 @@ export default function RutaDelDiaPage() {
   // más de lo que ayuda. El total de arriba (paradas pendientes / dinero
   // del día) también refleja el filtro: si buscas a alguien, quieres ver
   // SU total, no el de toda la ruta.
-  const paradasFiltradas = (paradas ?? []).filter((p) =>
-    p.nombre.toLowerCase().includes(busqueda.trim().toLowerCase())
-  );
+  const paradasFiltradas = (paradas ?? []).filter((p) => coincideBusqueda(p.nombre, busqueda));
   const totalDia = paradasFiltradas.reduce((s, p) => s + p.total, 0);
   // Las secciones por semana de la pestaña "Entregar". Se calcula siempre
   // (es barato y puro) para no meter un hook condicional.
