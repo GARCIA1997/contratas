@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   mensajeRecordatorioAbono,
+  otrasCuotasAtrasadas,
   mensajeCobro,
   mensajeDetalleContrata,
   mensajeEntrega,
@@ -706,5 +707,65 @@ describe("mensajePresentacionCliente", () => {
   });
   it("sin nombre de quien registra habla en nombre del negocio", () => {
     expect(mensajePresentacionCliente({ nombreApp: "Kredired", clienteNombre: "Ana" })).toContain("Le escribimos de *Kredired*");
+  });
+});
+
+describe("recordatorio automático con cuotas atrasadas anteriores", () => {
+  const HOY = new Date(2026, 11, 20, 10);
+  const semana = (n: number) => new Date(Date.UTC(2026, 9, 25 + 7 * (n - 1))); // cuota 1: 25-oct
+  const contrata = (pagadas: number[], abonadoParcial: Record<number, number> = {}) => ({
+    abono: 351,
+    numCuotas: 10,
+    beneficiario: null,
+    pagos: Array.from({ length: 10 }, (_, i) => {
+      const n = i + 1;
+      const montoAbonado = pagadas.includes(n) ? 351 : abonadoParcial[n] ?? 0;
+      return { numeroCuota: n, montoAbonado, pagado: montoAbonado >= 351, fechaProgramada: semana(n) };
+    }),
+  });
+  // La cuota 8 venció ayer (19-dic) y es la del aviso.
+  const aviso = [{ numeroCuota: 8, numCuotas: 10, pendiente: 351, diasAtraso: 1, contrataId: "k1" }];
+
+  it("agrega las otras cuotas vencidas de la contrata, con lo que les falta", () => {
+    const extra = otrasCuotasAtrasadas(aviso, new Map([["k1", contrata([1, 2, 3, 4], { 5: 100 })]]), HOY);
+    expect(extra.map((q) => [q.numeroCuota, q.pendiente])).toEqual([
+      [5, 251],
+      [6, 351],
+      [7, 351],
+    ]);
+    expect(extra.every((q) => q.diasAtraso > 1)).toBe(true);
+  });
+
+  it("no repite la cuota del aviso ni agrega las pagadas o las que no han vencido", () => {
+    const extra = otrasCuotasAtrasadas(aviso, new Map([["k1", contrata([1, 2, 3, 4, 5, 6, 7])]]), HOY);
+    expect(extra).toEqual([]);
+  });
+
+  it("el mensaje dice cuántos pagos vencidos hay y el total los incluye todos", () => {
+    const extra = otrasCuotasAtrasadas(aviso, new Map([["k1", contrata([1, 2, 3, 4, 5])]]), HOY);
+    const cuotas = [...aviso, ...extra].sort((a, b) => b.diasAtraso - a.diasAtraso);
+    const texto = mensajeRecordatorio({
+      nombreApp: "KREDIRED",
+      clienteNombre: "Cliente",
+      total: cuotas.reduce((s, q) => s + q.pendiente, 0),
+      diasAtrasoMax: cuotas[0].diasAtraso,
+      cuotas,
+    });
+    expect(texto).toContain("*3 pagos vencidos*");
+    expect(texto).toContain("$1,053.00");
+    expect(texto).toMatch(/Cuota 6 de 10[\s\S]*Cuota 7 de 10[\s\S]*Cuota 8 de 10/);
+  });
+
+  it("con muchas cuotas resume el detalle pero el total las cuenta todas", () => {
+    const cuotas = Array.from({ length: 12 }, (_, i) => ({ numeroCuota: i + 1, numCuotas: 20, pendiente: 100, diasAtraso: 90 - i * 7 }));
+    const texto = mensajeRecordatorio({ nombreApp: "K", clienteNombre: "C", total: 1200, diasAtrasoMax: 90, cuotas });
+    expect(texto).toContain("… y 4 cuotas más (incluidas en el total)");
+    expect(texto).toContain("$1,200.00");
+    expect(texto).not.toContain("Cuota 9 de 20");
+  });
+
+  it("con un solo pago vencido el encabezado no cambia", () => {
+    const texto = mensajeRecordatorio({ nombreApp: "K", clienteNombre: "C", total: 351, diasAtrasoMax: 1, cuotas: aviso });
+    expect(texto).toContain("Tienes un pago vencido hace *1 día*");
   });
 });
