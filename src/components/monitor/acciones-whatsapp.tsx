@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { coincideBusqueda } from "@/lib/texto";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { avisar, confirmar as pedirConfirmacion } from "@/lib/dialogo";
@@ -153,7 +154,7 @@ function FormLigarNumero({
   const [numero, setNumero] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
-  const visibles = usuarios.filter((u) => u.etiqueta.toLowerCase().includes(filtro.trim().toLowerCase()));
+  const visibles = usuarios.filter((u) => coincideBusqueda(u.etiqueta, filtro));
 
   return (
     <form

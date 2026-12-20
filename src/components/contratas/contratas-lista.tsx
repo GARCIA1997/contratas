@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { coincideBusqueda } from "@/lib/texto";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
@@ -46,9 +47,8 @@ export function ContratasLista({
   }, [contratas, router]);
 
   const visibles = useMemo(() => {
-    const filtro = q.trim().toLowerCase();
     const arr = contratas.filter((c) => {
-      if (!c.clienteNombre.toLowerCase().includes(filtro)) return false;
+      if (!coincideBusqueda(c.clienteNombre, q)) return false;
       if (estadoFiltro === "TODAS") return true;
       return c.estado === estadoFiltro;
     });

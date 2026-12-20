@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { coincideBusqueda } from "@/lib/texto";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -100,9 +101,8 @@ export function AgendarForm({
   const [guardada, setGuardada] = useState(false);
 
   const sugerencias = useMemo(() => {
-    const q = clienteQuery.trim().toLowerCase();
-    if (!q) return clientes.slice(0, 6);
-    return clientes.filter((c) => c.nombre.toLowerCase().includes(q)).slice(0, 6);
+    if (!clienteQuery.trim()) return clientes.slice(0, 6);
+    return clientes.filter((c) => coincideBusqueda(c.nombre, clienteQuery)).slice(0, 6);
   }, [clientes, clienteQuery]);
 
   const contratasActivas = useLiveQuery(

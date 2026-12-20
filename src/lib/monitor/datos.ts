@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { HttpError, requireUser } from "@/lib/session";
 import { etiquetaOrigenCliente } from "@/components/monitor/origen";
+import { coincideBusqueda } from "@/lib/texto";
 
 /**
  * Datos del monitor de operaciones (/monitor).
@@ -427,15 +428,9 @@ export async function getActividad(opts: { desde: Date; tipo?: string; q?: strin
       ok: false,
     })),
   ];
-  const q = opts.q?.trim().toLowerCase();
+  const q = opts.q ?? "";
   return eventos
-    .filter(
-      (e) =>
-        !q ||
-        e.titulo.toLowerCase().includes(q) ||
-        e.usuario.toLowerCase().includes(q) ||
-        (e.detalle ?? "").toLowerCase().includes(q)
-    )
+    .filter((e) => coincideBusqueda([e.titulo, e.usuario, e.detalle], q))
     .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn))
     .slice(0, limite);
 }
@@ -904,17 +899,20 @@ const REVISIONES: Revision[] = [
   {
     id: "contratas-duplicadas",
     titulo: "Posibles contratas duplicadas",
-    descripcion: "Idénticas: mismo cliente, monto, abono, tipo, número de cuotas y fecha de primer pago, creadas con menos de 30 minutos de diferencia (doble toque o reintento).",
+    descripcion: "Idénticas: mismo cliente y misma persona a la que pertenece (titular o beneficiario), monto, abono, tipo, número de cuotas y fecha de primer pago, creadas con menos de 30 minutos de diferencia (doble toque o reintento). Dos contratas iguales para personas distintas no cuentan.",
     severidad: "aviso",
     consulta: Prisma.sql`
       SELECT u.nombre, cl.nombre, b."creadoEn",
-        '$' || a.monto || ' ' || lower(a.tipo::text) || ' · ' ||
+        '$' || a.monto || ' ' || lower(a.tipo::text) || ' · ' || coalesce('para ' || be.nombre || ' · ', '') ||
         round(extract(epoch from (b."creadoEn" - a."creadoEn")) / 60) || ' min después de la otra',
         a.id || ':' || b.id AS clave
       FROM "Contrata" a JOIN "Contrata" b ON b."clienteId" = a."clienteId" AND b.monto = a.monto AND b.tipo = a.tipo
         AND b.abono = a.abono AND b."numCuotas" = a."numCuotas" AND b."fechaInicio" = a."fechaInicio"
         AND b."creadoEn" > a."creadoEn" AND b."creadoEn" - a."creadoEn" < interval '30 minutes'
+        -- Misma persona: un cliente puede sacar contratas iguales para distintos beneficiarios.
+        AND b."beneficiarioId" IS NOT DISTINCT FROM a."beneficiarioId"
       JOIN "User" u ON u.id = a."ownerId" JOIN "Cliente" cl ON cl.id = a."clienteId"
+      LEFT JOIN "Beneficiario" be ON be.id = a."beneficiarioId"
       WHERE NOT b."convertidaADeuda" AND EXISTS (SELECT 1 FROM "Pago" px WHERE px."contrataId" = b.id AND NOT px.pagado)`,
   },
   {
@@ -1075,6 +1073,8 @@ export type ContrataComparada = {
   espacio: string | null;
   cliente: string;
   telefono: string | null;
+  /** A quién pertenece: beneficiario, o null = el titular. */
+  beneficiario: string | null;
   tipo: string;
   monto: number;
   abono: number;
@@ -1098,6 +1098,7 @@ export async function getComparacionContratas(a: string, b: string): Promise<{ a
       cliente: { select: { nombre: true, telefono: true } },
       owner: { select: { nombre: true, email: true } },
       pagos: { select: { pagado: true, montoAbonado: true } },
+      beneficiario: { select: { nombre: true } },
     },
   });
   const de = (id: string): ContrataComparada | null => {
@@ -1110,6 +1111,7 @@ export async function getComparacionContratas(a: string, b: string): Promise<{ a
       espacio: c.owner.nombre ?? c.owner.email,
       cliente: c.cliente.nombre,
       telefono: c.cliente.telefono,
+      beneficiario: c.beneficiario?.nombre ?? null,
       tipo: c.tipo,
       monto: c.monto,
       abono: c.abono,

@@ -1,6 +1,7 @@
 "use client";
 
 import { errorDeMontos } from "@/lib/contrata";
+import { coincideBusqueda } from "@/lib/texto";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -161,11 +162,8 @@ export function ContrataForm({
   const [conClienteNuevo, setConClienteNuevo] = useState(false);
 
   const sugerencias = useMemo(() => {
-    const q = clienteQuery.trim().toLowerCase();
-    if (!q) return clientes.slice(0, 6);
-    return clientes
-      .filter((c) => c.nombre.toLowerCase().includes(q))
-      .slice(0, 6);
+    if (!clienteQuery.trim()) return clientes.slice(0, 6);
+    return clientes.filter((c) => coincideBusqueda(c.nombre, clienteQuery)).slice(0, 6);
   }, [clientes, clienteQuery]);
 
   const ownerId = claims.ready ? claims.ownerId : null;

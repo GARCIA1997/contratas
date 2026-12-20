@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { panelWhatsApp, MAX_CUENTAS } from "@/lib/whatsapp-auto/admin";
+import { coincideBusqueda } from "@/lib/texto";
 import { MOTIVO_SIN_CONFIRMACION } from "@/lib/whatsapp-auto/reglas";
 import { resumenAjustes } from "@/lib/whatsapp-auto/ajustes-envio";
 import { fechaHora, haceCuanto, numero } from "@/components/monitor/formato";
@@ -74,11 +75,7 @@ export default async function WhatsAppPage({
     if (conexion === "PAUSADO" && !(c.pausadaPorAdmin || c.pausadaPorUsuario)) return false;
     if (conexion && !["ACTIVO", "PAUSADO"].includes(conexion) && c.estado !== conexion) return false;
     if (!q) return true;
-    return (
-      (c.owner.nombre ?? "").toLowerCase().includes(q) ||
-      c.owner.email.toLowerCase().includes(q) ||
-      (qDigitos.length >= 3 && c.numero.includes(qDigitos))
-    );
+    return coincideBusqueda([c.owner.nombre, c.owner.email], q) || (qDigitos.length >= 3 && c.numero.includes(qDigitos));
   });
   const cuenta = (pred: (c: (typeof panel.cuentas)[number]) => boolean) => panel.cuentas.filter(pred).length;
 
