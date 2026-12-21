@@ -421,6 +421,8 @@ export type CuotaPendiente = {
   diasAtraso: number;
   /** A nombre de quién está la contrata cuando no es del propio cliente. */
   beneficiario?: string | null;
+  /** Solo para agrupar; no se muestra. */
+  contrataId?: string;
 };
 
 function frasePlazo(dias: number) {
@@ -428,6 +430,45 @@ function frasePlazo(dias: number) {
   if (dias === 0) return `vence hoy`;
   return `vence en ${-dias} día${-dias === 1 ? "" : "s"}`;
 }
+
+export type ContrataDelAviso = {
+  abono: number;
+  numCuotas: number;
+  beneficiario: string | null;
+  pagos: { numeroCuota: number; montoAbonado: number; pagado: boolean; fechaProgramada: Date | string }[];
+};
+
+/**
+ * Un aviso automático es de UNA cuota (la que acaba de vencer o está por
+ * vencer), pero el cliente puede deber otras anteriores de esa contrata: se
+ * agregan al detalle y al total. Antes el mensaje decía "Cuota 8 — $351" a
+ * quien debía de la 1 a la 8 (dic-2026).
+ */
+export function otrasCuotasAtrasadas(
+  yaEnAviso: CuotaPendiente[],
+  contratas: Map<string, ContrataDelAviso>,
+  ahora: Date
+): CuotaPendiente[] {
+  const extra: CuotaPendiente[] = [];
+  for (const [contrataId, c] of Array.from(contratas)) {
+    const incluidas = yaEnAviso.filter((q) => q.contrataId === contrataId).map((q) => q.numeroCuota);
+    for (const a of cuotasPendientesAtrasadas(c.pagos, c.abono, incluidas, ahora)) {
+      const p = c.pagos.find((x) => x.numeroCuota === a.numeroCuota)!;
+      extra.push({
+        numeroCuota: a.numeroCuota,
+        numCuotas: c.numCuotas,
+        pendiente: a.falta,
+        diasAtraso: differenceInCalendarDays(startOfDay(ahora), anclarFechaCliente(p.fechaProgramada)),
+        beneficiario: c.beneficiario,
+        contrataId,
+      });
+    }
+  }
+  return extra;
+}
+
+/** Más de esto en un recordatorio se resume en "… y N más" (el total sí las incluye todas). */
+const MAX_CUOTAS_DETALLE = 8;
 
 export function mensajeRecordatorio(opts: {
   nombreApp: string;
@@ -437,8 +478,11 @@ export function mensajeRecordatorio(opts: {
   cuotas?: CuotaPendiente[];
 }): string {
   const d = opts.diasAtrasoMax;
+  const vencidas = (opts.cuotas ?? []).filter((q) => q.diasAtraso > 0).length;
   const encabezado =
-    d > 0
+    vencidas > 1
+      ? `⚠️ Tienes *${vencidas} pagos vencidos*; el más antiguo, hace *${d} día${d === 1 ? "" : "s"}*`
+      : d > 0
       ? `⚠️ Tienes un pago vencido hace *${d} día${d === 1 ? "" : "s"}*`
       : d === 0
         ? `📆 Hoy vence tu pago`
@@ -449,10 +493,13 @@ export function mensajeRecordatorio(opts: {
       ? [
           `📋 *DETALLE*`,
           ``,
-          ...opts.cuotas.map(
+          ...opts.cuotas.slice(0, MAX_CUOTAS_DETALLE).map(
             (q) =>
               `🔸 Cuota ${q.numeroCuota} de ${q.numCuotas}${q.beneficiario ? ` (${q.beneficiario})` : ""} — ${formatMoneda(q.pendiente)}  _(${frasePlazo(q.diasAtraso)})_`
           ),
+          ...(opts.cuotas.length > MAX_CUOTAS_DETALLE
+            ? [`🔸 … y ${opts.cuotas.length - MAX_CUOTAS_DETALLE} cuota${opts.cuotas.length - MAX_CUOTAS_DETALLE === 1 ? "" : "s"} más (incluidas en el total)`]
+            : []),
           ``,
         ]
       : [];

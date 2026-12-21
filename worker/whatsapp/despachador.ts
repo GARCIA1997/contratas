@@ -2,7 +2,7 @@ import { differenceInCalendarDays, startOfDay } from "date-fns";
 import type { MensajeWhatsApp, TipoMensajeWhatsApp } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { anclarFechaCliente } from "@/lib/fechas";
-import { mensajeRecordatorio, mensajeRecordatorioAbono, type CuotaPendiente } from "@/lib/mensajes-whatsapp";
+import { mensajeRecordatorio, otrasCuotasAtrasadas, mensajeRecordatorioAbono, type ContrataDelAviso, type CuotaPendiente } from "@/lib/mensajes-whatsapp";
 import { saldoActual } from "@/lib/services/deudores";
 import { registrarBitacora } from "@/lib/whatsapp-auto/bitacora";
 import {
@@ -321,13 +321,19 @@ async function armarTexto(cuenta: Cuenta, mensajes: MensajeWhatsApp[], nombreApp
     cancelados.push(...reemplazados.map((m) => ({ id: m.id, motivo: "Reemplazado por un aviso más reciente de la misma cuota" })));
     mensajes = quedan;
     const cuotas: CuotaPendiente[] = [];
+    // Contratas del aviso, para sumar después sus OTRAS cuotas atrasadas.
+    const contratasDelAviso = new Map<string, ContrataDelAviso>();
     let nombre = mensajes[0].destinatarioNombre;
     for (const m of mensajes) {
       const pago = await prisma.pago.findFirst({
         where: { contrataId: m.contrataId ?? "", numeroCuota: m.numeroCuota ?? -1, contrata: { ownerId: cuenta.ownerId } },
         include: {
           contrata: {
-            include: { cliente: true, pagos: { select: { id: true } }, beneficiario: { select: { nombre: true } } },
+            include: {
+              cliente: true,
+              pagos: { select: { id: true, numeroCuota: true, montoAbonado: true, pagado: true, fechaProgramada: true } },
+              beneficiario: { select: { nombre: true } },
+            },
           },
         },
       });
@@ -353,9 +359,21 @@ async function armarTexto(cuenta: Cuenta, mensajes: MensajeWhatsApp[], nombreApp
         pendiente,
         diasAtraso: differenceInCalendarDays(startOfDay(ahora), anclarFechaCliente(pago.fechaProgramada)),
         beneficiario: pago.contrata.beneficiario?.nombre ?? null,
+        contrataId: pago.contrataId,
+      });
+      contratasDelAviso.set(pago.contrataId, {
+        abono: pago.contrata.abono,
+        numCuotas: pago.contrata.pagos.length,
+        beneficiario: pago.contrata.beneficiario?.nombre ?? null,
+        pagos: pago.contrata.pagos,
       });
     }
     if (cuotas.length === 0) return { texto: null, validos, cancelados };
+    // El aviso es de UNA cuota (la que acaba de vencer o está por vencer),
+    // pero el cliente puede deber otras anteriores de la misma contrata: se
+    // incluyen en el detalle y en el total, o el mensaje decía "$351" a quien
+    // debía 8 cuotas (pasó en dic-2026).
+    cuotas.push(...otrasCuotasAtrasadas(cuotas, contratasDelAviso, ahora));
     cuotas.sort((a, b) => b.diasAtraso - a.diasAtraso);
     const texto = mensajeRecordatorio({
       nombreApp,
