@@ -88,6 +88,12 @@ export const renovarContrataSchema = nuevaContrataBaseSchema.extend({
   incluirOtras: z.boolean().default(false),
 });
 
+/** Lo que el usuario vio y confirmó: si el saldo real ya es otro, se rechaza. */
+export const pasarADeudorSchema = z.object({
+  contrataIds: z.array(z.string().min(1)).min(1).max(200),
+  total: z.number().positive(),
+});
+
 export const unificarContratasSchema = nuevaContrataBaseSchema.extend({
   contrataIds: z.array(z.string().min(1)).min(2, "Selecciona al menos dos contratas"),
 });

@@ -11,7 +11,10 @@ export const dynamic = "force-dynamic";
 const ACCION_LABEL: Record<string, string> = {
   "contrata.eliminar": "Eliminó una contrata",
   "contrata.marcarDeuda": "Marcó una contrata como deuda",
+  "cliente.pasarADeudor": "Pasó un cliente a Deudores",
   "cliente.eliminar": "Eliminó un cliente",
+  "campana.felicitacion": "Envió una campaña de felicitaciones",
+  "campana.detener": "Detuvo una campaña de felicitaciones",
   "deudor.eliminar": "Eliminó un deudor",
   "pago.revertir": "Revirtió un pago",
   "usuario.crear": "Creó un usuario",

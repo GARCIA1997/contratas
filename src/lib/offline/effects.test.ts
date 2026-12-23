@@ -125,6 +125,16 @@ describe("applyLocalEffect", () => {
     expect(pago?.fechaPago).toBeNull();
   });
 
+  it("cliente.pasarADeudor marca en deuda solo las contratas confirmadas", async () => {
+    await seedContrata();
+    await seedContrata({ id: "c2" });
+    await seedContrata({ id: "c3" });
+    await applyLocalEffect("cliente.pasarADeudor", { clienteId: "cli-1", contrataIds: ["c1", "c2"], total: 100 });
+    const contratas = await db.contratas.bulkGet(["c1", "c2", "c3"]);
+    expect(contratas.map((c) => c?.convertidaADeuda)).toEqual([true, true, false]);
+    expect(contratas.map((c) => Boolean(c?._dirty))).toEqual([true, true, false]);
+  });
+
   it("contrata.marcarDeuda marca convertidaADeuda sin tocar Deudor localmente", async () => {
     await seedContrata();
     await applyLocalEffect("contrata.marcarDeuda", { contrataId: "c1" });

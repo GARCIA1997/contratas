@@ -79,6 +79,14 @@ const PETICIONES: Record<
       }),
     },
   }),
+  "cliente.pasarADeudor": (p) => ({
+    url: `/api/clientes/${p.clienteId}/pasar-a-deudor`,
+    init: {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contrataIds: p.contrataIds, total: p.total }),
+    },
+  }),
   "deudor.abonar": (p) => ({
     url: `/api/deudores/${p.deudorId}/abonos`,
     init: {

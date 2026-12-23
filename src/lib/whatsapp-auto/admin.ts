@@ -5,7 +5,7 @@ import { HttpError } from "@/lib/session";
 import { saldoActual } from "@/lib/services/deudores";
 import { registrarBitacora } from "./bitacora";
 import { normalizarTelefono } from "./telefono";
-import { LATIDO_MAX_MS, MOTIVO_SIN_CONFIRMACION, PRIORIDAD } from "./reglas";
+import { GASTA_CUPO, LATIDO_MAX_MS, MOTIVO_SIN_CONFIRMACION, PRIORIDAD } from "./reglas";
 import { ajustesDe, type AjustesEnvio } from "./ajustes-envio";
 import { RECONEXIONES_ALERTA, eventosDeSesion } from "./sesion-alertas";
 
@@ -477,7 +477,7 @@ export async function panelWhatsApp(cuentaSeleccionada?: string) {
   const filas = await Promise.all(
     cuentas.map(async (c) => {
       const [enviadosHoy, pendientes, fallidosHoy, revisar, campana, recibosFallidos] = await Promise.all([
-        prisma.envioWhatsApp.count({ where: { cuentaId: c.id, enviadoEn: { gte: hoy } } }),
+        prisma.envioWhatsApp.count({ where: { cuentaId: c.id, enviadoEn: { gte: hoy }, ...GASTA_CUPO } }),
         prisma.mensajeWhatsApp.count({ where: { cuentaId: c.id, estado: "PENDIENTE" } }),
         prisma.mensajeWhatsApp.count({ where: { cuentaId: c.id, estado: "FALLIDO", actualizadoEn: { gte: hoy } } }),
         prisma.mensajeWhatsApp.count({ where: { cuentaId: c.id, estado: "REVISAR" } }),

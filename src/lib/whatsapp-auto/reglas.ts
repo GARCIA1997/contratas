@@ -11,6 +11,12 @@ import type { TipoMensajeWhatsApp } from "@prisma/client";
  */
 export const CUPO_DIARIO = 200;
 
+/**
+ * Filtro de los envíos que gastan cupo. Las felicitaciones van aparte: ni las
+ * frena el tope ni le quitan lugar a los recordatorios del día.
+ */
+export const GASTA_CUPO = { tipo: { not: "FELICITACION" } } as const;
+
 /** Menor = sale primero. */
 export const PRIORIDAD: Record<TipoMensajeWhatsApp, number> = {
   CONFIRMACION_BAJA: 0,
@@ -21,6 +27,7 @@ export const PRIORIDAD: Record<TipoMensajeWhatsApp, number> = {
   DEUDOR: 2,
   COBRANZA: 2,
   PRESENTACION: 3,
+  FELICITACION: 3,
 };
 
 /**
@@ -87,14 +94,19 @@ export function recibosListosEn(
   return listo;
 }
 
+/** Ritmo de la campaña de felicitaciones: una cada 10 segundos. */
+export const FELICITACION_CADA_MS = 10_000;
+
 /** Pausa aleatoria entre un mensaje y el siguiente del mismo número, en ms. */
 export function espaciadoMs(tipo: TipoMensajeWhatsApp, azar: () => number = Math.random): number {
   const [min, max] =
     tipo === "PRESENTACION"
       ? [4 * 60_000, 10 * 60_000]
-      : esTransaccional(tipo)
-        ? [10_000, 30_000]
-        : [30_000, 3 * 60_000];
+      : tipo === "FELICITACION"
+        ? [FELICITACION_CADA_MS, FELICITACION_CADA_MS]
+        : esTransaccional(tipo)
+          ? [10_000, 30_000]
+          : [30_000, 3 * 60_000];
   return Math.round(min + azar() * (max - min));
 }
 

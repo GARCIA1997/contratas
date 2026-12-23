@@ -6,6 +6,7 @@ import { mensajeRecordatorio, otrasCuotasAtrasadas, mensajeRecordatorioAbono, ty
 import { saldoActual } from "@/lib/services/deudores";
 import { registrarBitacora } from "@/lib/whatsapp-auto/bitacora";
 import {
+  GASTA_CUPO,
   RECIBO_VIGENCIA_MS,
   cupoPresentacion,
   recibosListosEn,
@@ -27,8 +28,9 @@ import { marcarEnvioRechazado, marcarRestringida, SinWhatsApp, type Sesion } fro
  * Despachador (P3). Por cada cuenta conectada y sin pausa, en cada vuelta
  * manda a lo más UN mensaje de WhatsApp (que puede juntar varios avisos del
  * mismo destinatario), respetando:
- *  - prioridad: recibos → recordatorios de cuota → deudores → presentación;
- *  - cupo de 100 diarios (los recibos y confirmaciones nunca se bloquean);
+ *  - prioridad: recibos → recordatorios de cuota → deudores → presentación y felicitaciones;
+ *  - cupo de 100 diarios (los recibos y confirmaciones nunca se bloquean; las
+ *    felicitaciones van fuera del cupo, una cada 10 s);
  *  - horario 9–19 para todo menos recibos y confirmaciones;
  *  - espaciado aleatorio entre mensajes;
  *  - "a lo más una vez": se marca ENVIANDO antes de mandar.
@@ -47,6 +49,8 @@ type Cuenta = NonNullable<Awaited<ReturnType<typeof cargarCuenta>>>;
 const proximoEnvio = new Map<string, number>();
 const proximoRecibo = new Map<string, number>();
 const proximaPresentacion = new Map<string, number>();
+/** Ritmo propio: no espera la pausa de 30 s–3 min que deja un recordatorio. */
+const proximaFelicitacion = new Map<string, number>();
 const MIN_ENTRE_MENSAJES_MS = 10_000;
 
 function cargarCuenta(cuentaId: string) {
@@ -59,7 +63,8 @@ function cargarCuenta(cuentaId: string) {
 export async function despacharCuenta(sesion: Sesion, paroGlobal: boolean): Promise<void> {
   if (paroGlobal || !sesion.conectada) return;
   const ahora = Date.now();
-  if ((proximoEnvio.get(sesion.cuentaId) ?? 0) > ahora && (proximoRecibo.get(sesion.cuentaId) ?? 0) > ahora) return;
+  const relojes = [proximoEnvio, proximoRecibo, proximaFelicitacion];
+  if (relojes.every((r) => (r.get(sesion.cuentaId) ?? 0) > ahora)) return;
   const cuenta = await cargarCuenta(sesion.cuentaId);
   if (!cuenta || cuenta.estado !== "CONECTADO" || cuenta.pausadaPorAdmin || cuenta.pausadaPorUsuario) return;
 
@@ -76,7 +81,7 @@ async function intentarUno(
 ): Promise<"enviado" | "sin_candidatos" | "nada_enviado_reintentar" | "esperando_conexion" | "error"> {
   const ahora = new Date();
   const hoy = startOfDay(ahora);
-  const enviadosHoy = await prisma.envioWhatsApp.count({ where: { cuentaId: cuenta.id, enviadoEn: { gte: hoy } } });
+  const enviadosHoy = await prisma.envioWhatsApp.count({ where: { cuentaId: cuenta.id, enviadoEn: { gte: hoy }, ...GASTA_CUPO } });
   // Ajustes de envío de la cuenta (monitor); por defecto, los de siempre.
   const ajustes = ajustesDe(cuenta);
   const hayCupo = enviadosHoy < ajustes.cupoDiario;
@@ -107,7 +112,10 @@ async function intentarUno(
       select: { telefono: true, creadoEn: true, programadoPara: true },
     })
   );
+  const felicitacionLibre = (proximaFelicitacion.get(cuenta.id) ?? 0) <= ahoraMs;
   const elegible = (m: MensajeWhatsApp) => {
+    // Fuera del cupo, pero nunca fuera del horario.
+    if (m.tipo === "FELICITACION") return cuenta.activo && horario && felicitacionLibre;
     if (esTransaccional(m.tipo) && !reciboLibre) return false;
     if (!esTransaccional(m.tipo) && !generalLibre) return false;
     if (m.tipo === "RECIBO")
@@ -245,7 +253,11 @@ async function intentarUno(
 
   const t = Date.now();
   const masTarde = (m: Map<string, number>, hasta: number) => m.set(cuenta.id, Math.max(m.get(cuenta.id) ?? 0, hasta));
-  if (esTransaccional(primero.tipo)) {
+  masTarde(proximaFelicitacion, t + espaciadoMs("FELICITACION"));
+  if (primero.tipo === "FELICITACION") {
+    masTarde(proximoRecibo, t + MIN_ENTRE_MENSAJES_MS);
+    masTarde(proximoEnvio, t + MIN_ENTRE_MENSAJES_MS);
+  } else if (esTransaccional(primero.tipo)) {
     proximoRecibo.set(cuenta.id, t + espaciadoMs("RECIBO"));
     masTarde(proximoEnvio, t + MIN_ENTRE_MENSAJES_MS);
   } else {
@@ -443,6 +455,12 @@ async function armarTexto(cuenta: Cuenta, mensajes: MensajeWhatsApp[], nombreApp
     return { texto, validos: [m], cancelados };
   }
 
+  if (tipo0 === "FELICITACION") {
+    const motivo = await motivoCancelarFelicitacion(cuenta.ownerId, m, ahora);
+    if (motivo) return { texto: null, validos, cancelados: [{ id: m.id, motivo }] };
+    return { texto: m.texto, validos: [m], cancelados };
+  }
+
   if (tipo0 === "PRESENTACION") {
     const ya = await prisma.presentacionWhatsApp.findUnique({
       where: { cuentaId_telefono: { cuentaId: cuenta.id, telefono } },
@@ -456,6 +474,22 @@ async function armarTexto(cuenta: Cuenta, mensajes: MensajeWhatsApp[], nombreApp
   }
 
   return { texto: null, validos, cancelados: [{ id: m.id, motivo: `Tipo desconocido ${tipo0}` }] };
+}
+
+/** Una felicitación solo sirve en su fecha y a quien sigue siendo cliente activo. */
+async function motivoCancelarFelicitacion(ownerId: string, m: MensajeWhatsApp, ahora: Date): Promise<string | null> {
+  const { hasta } = (m.datos ?? {}) as { hasta?: string };
+  if (!hasta || ahora > new Date(hasta)) return "La fecha festiva ya pasó";
+  const cliente = await prisma.cliente.findFirst({
+    where: {
+      id: m.clienteId ?? "",
+      ownerId,
+      contratas: { some: { convertidaADeuda: false, pagos: { some: { pagado: false } } } },
+    },
+    select: { telefono: true },
+  });
+  if (!cliente) return "El cliente ya no tiene contratas activas";
+  return normalizarTelefono(cliente.telefono) === m.telefono ? null : "El cliente cambió de teléfono";
 }
 
 /** El recibo ya no corresponde: el cobro se revirtió, cambió el teléfono o esperó demasiado. */

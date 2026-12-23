@@ -239,6 +239,15 @@ Por deudor, desde su detalle (solo administradores): mensajes firmes y recurrent
 - **Envío:** el programador (`programarCobranzas`, cada hora) encola uno a la vez con clave `cobranza:{id}:{n}`; sale en el horario y con el cupo de la cuenta, y solo si el automático está encendido y sin pausa (no depende del interruptor "Recordatorio a deudores"). Un deudor con cobranza activa o en pausa no recibe el recordatorio quincenal normal.
 - **Respuestas:** `worker/whatsapp/respuestas.ts` escucha `messages.upsert` y **solo** guarda los mensajes de teléfonos de deudores con cobranza activa o en pausa (`RespuestaDeudor`); el número real sale de `remoteJidAlt` o del mapa LID de Baileys. Si se configuró, pausa la cobranza y cancela lo que estaba en cola. El cron de alertas (cada 5 min) manda la notificación push a los administradores del espacio. Todo lo demás que llega se sigue ignorando.
 
+### 5.9 Felicitaciones en fechas festivas
+
+Tarjeta en inicio (solo administradores del espacio), visible del 23 al 25 de diciembre y del 30 de diciembre al 1 de enero. El catálogo de fechas y plantillas está en `src/lib/felicitaciones.ts`.
+
+- **Destinatarios:** clientes con ≥1 contrata activa y a lo más 3 cuotas vencidas sumando todas sus contratas. Un mensaje por teléfono.
+- **A mano:** abre WhatsApp con el mensaje armado; sirve sin señal y sin número automático. El avance se guarda en el teléfono.
+- **Automático** (tipo `FELICITACION`): solo con el número conectado, encendido y sin pausa. Clave `felicitacion:{cuenta}:{campaña}:{teléfono}`. Una cada 10 segundos, dentro del horario y fuera del cupo diario (ni la frena ni gasta el de los recordatorios); los recibos van primero. El worker cancela lo que siga en cola cuando pasa la fecha o si el cliente deja de tener contratas activas.
+- **Detener** borra lo pendiente, para poder volver a lanzarla.
+
 ### 5.7 Seguridad general
 
 1. Todo apagado por defecto.

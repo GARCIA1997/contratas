@@ -100,6 +100,13 @@ export async function applyLocalEffect(
     return;
   }
 
+  if (type === "cliente.pasarADeudor") {
+    // Mismo efecto simplificado que "contrata.marcarDeuda", en todas sus contratas.
+    const { contrataIds } = payload as { contrataIds: string[] };
+    await db.contratas.where("id").anyOf(contrataIds).modify({ convertidaADeuda: true, _dirty: true });
+    return;
+  }
+
   // Entregas en modo local: el formulario ya calculó las filas (contrata
   // nueva con su id definitivo, sus cuotas y lo que se liquida) — ver
   // entrega-local.ts. Sin `_local` (operaciones encoladas por versiones

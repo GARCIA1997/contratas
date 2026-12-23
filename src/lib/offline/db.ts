@@ -156,6 +156,7 @@ export type QueueOpType =
   | "contrata.editar"
   | "contrata.renovar"
   | "cliente.unificar"
+  | "cliente.pasarADeudor"
   | "deudor.abonar"
   | "cliente.cobrarVencidas"
   | "cliente.abonarParcial"
