@@ -294,8 +294,8 @@ export function mensajePresentacionCliente(opts: {
 /* ── Felicitación en fechas festivas ───────────────────────────────────── */
 
 /**
- * La plantilla la puede editar el usuario; `{nombre}` y `{negocio}` se
- * sustituyen por cliente. La marca que abre y cierra no es editable.
+ * Plantilla fija por fecha (ver felicitaciones.ts); `{nombre}` y `{negocio}`
+ * se sustituyen por cliente.
  */
 export function mensajeFelicitacion(opts: {
   nombreApp: string;

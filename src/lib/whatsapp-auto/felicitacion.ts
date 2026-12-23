@@ -9,8 +9,7 @@ import { LATIDO_MAX_MS, PRIORIDAD } from "./reglas";
 
 /**
  * Campaña de felicitaciones por WhatsApp automático. Aquí solo se encola: el
- * worker la manda con el horario, el cupo diario y el espaciado de siempre, y
- * detrás de recibos y recordatorios (misma prioridad que la presentación).
+ * worker la manda dentro del horario, una cada 10 s y fuera del cupo diario.
  */
 
 export type EstadoFelicitacion = {
@@ -97,7 +96,7 @@ async function destinatariosEnBase(ownerId: string, clienteIds: string[]) {
  */
 export async function encolarFelicitaciones(
   ownerId: string,
-  input: { campana: string; plantilla: string; clienteIds: string[] },
+  input: { campana: string; clienteIds: string[] },
   actor: string
 ): Promise<{ encolados: number }> {
   const festividad = exigirVigente(input.campana);
@@ -126,7 +125,7 @@ export async function encolarFelicitaciones(
         clienteNombre: d.nombre,
         titulo: festividad.titulo,
         icono: festividad.icono,
-        plantilla: input.plantilla,
+        plantilla: festividad.plantilla,
       }),
       datos: { hasta: festividad.hasta.toISOString() },
     })),

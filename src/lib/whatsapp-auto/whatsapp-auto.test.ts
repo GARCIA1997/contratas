@@ -66,6 +66,8 @@ describe("reglas de envío", () => {
     expect(espaciadoMs("VENCIDA", () => 1)).toBe(180_000);
     expect(espaciadoMs("PRESENTACION", () => 0)).toBe(240_000);
     expect(espaciadoMs("PRESENTACION", () => 1)).toBe(600_000);
+    expect(espaciadoMs("FELICITACION", () => 0)).toBe(10_000);
+    expect(espaciadoMs("FELICITACION", () => 1)).toBe(10_000);
   });
   it("rampa 20 → 30", () => {
     expect(cupoPresentacion(0)).toBe(20);

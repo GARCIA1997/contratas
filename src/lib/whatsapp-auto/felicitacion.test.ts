@@ -31,7 +31,7 @@ const conAtrasos = (id: string, n: number) => ({
     },
   ],
 });
-const envio = { campana: "navidad-2026", plantilla: "Hola {nombre}, feliz Navidad", clienteIds: ["1", "2"] };
+const envio = { campana: "navidad-2026", clienteIds: ["1", "2"] };
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 11, 24, 10) });
@@ -59,6 +59,7 @@ describe("encolarFelicitaciones", () => {
       tipo: "FELICITACION",
       claveDedupe: "felicitacion:w1:navidad-2026:523120000001",
     });
+    expect(data[0].texto).toContain("FELIZ NAVIDAD");
     expect(new Date(data[0].datos.hasta).getDate()).toBe(25);
   });
 

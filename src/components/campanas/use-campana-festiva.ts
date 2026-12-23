@@ -7,9 +7,9 @@ import { getClientesParaFelicitar, getConfiguracion } from "@/lib/offline/repo";
 import type { EstadoFelicitacion } from "@/lib/whatsapp-auto/felicitacion";
 
 /** Avance guardado en el teléfono: funciona sin señal y no necesita tabla. */
-type Avance = { enviados: string[]; plantilla: string | null };
+type Avance = { enviados: string[] };
 
-const SIN_AVANCE: Avance = { enviados: [], plantilla: null };
+const SIN_AVANCE: Avance = { enviados: [] };
 const claveLocal = (ownerId: string, campana: string) => `kredired:campana:${campana}:${ownerId}`;
 
 function leerAvance(clave: string): Avance {
@@ -89,7 +89,6 @@ export function useCampanaFestiva(ownerId: string, festividad: FestividadVigente
     ...d,
     estado: estados.get(d.clienteId) ?? ("pendiente" as const),
   }));
-  const plantilla = avance.plantilla ?? festividad.plantilla;
 
   return {
     cargando: lista === null,
@@ -97,16 +96,14 @@ export function useCampanaFestiva(ownerId: string, festividad: FestividadVigente
     sinTelefono: lista?.sinTelefono ?? 0,
     automatico: estado.automatico,
     nombreApp: config?.nombreApp ?? "Kredired",
-    plantilla,
-    setPlantilla: (texto: string | null) => actualizar((a) => ({ ...a, plantilla: texto })),
     marcarEnviado: (clienteId: string) =>
-      actualizar((a) => ({ ...a, enviados: Array.from(new Set([...a.enviados, clienteId])) })),
+      actualizar((a) => ({ enviados: Array.from(new Set([...a.enviados, clienteId])) })),
     consultar,
     async enviarAutomatico(clienteIds: string[]) {
       await pedir("/api/campanas/felicitacion", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ campana: festividad.id, plantilla, clienteIds }),
+        body: JSON.stringify({ campana: festividad.id, clienteIds }),
       });
       await consultar();
     },

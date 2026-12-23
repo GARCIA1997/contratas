@@ -15,7 +15,6 @@ const campanaSchema = z.string().regex(/^[a-z-]+-\d{4}$/);
 
 const envioSchema = z.object({
   campana: campanaSchema,
-  plantilla: z.string().trim().min(10).max(1000),
   clienteIds: z.array(z.string().min(1).max(60)).min(1).max(5000),
 });
 

@@ -245,7 +245,7 @@ Tarjeta en inicio (solo administradores del espacio), visible del 23 al 25 de di
 
 - **Destinatarios:** clientes con ≥1 contrata activa y a lo más 3 cuotas vencidas sumando todas sus contratas. Un mensaje por teléfono.
 - **A mano:** abre WhatsApp con el mensaje armado; sirve sin señal y sin número automático. El avance se guarda en el teléfono.
-- **Automático** (tipo `FELICITACION`): solo con el número conectado, encendido y sin pausa. Clave `felicitacion:{cuenta}:{campaña}:{teléfono}`. Misma prioridad que la presentación, dentro del horario y el cupo, con el espaciado general. El worker cancela lo que siga en cola cuando pasa la fecha o si el cliente deja de tener contratas activas.
+- **Automático** (tipo `FELICITACION`): solo con el número conectado, encendido y sin pausa. Clave `felicitacion:{cuenta}:{campaña}:{teléfono}`. Una cada 10 segundos, dentro del horario y fuera del cupo diario (ni la frena ni gasta el de los recordatorios); los recibos van primero. El worker cancela lo que siga en cola cuando pasa la fecha o si el cliente deja de tener contratas activas.
 - **Detener** borra lo pendiente, para poder volver a lanzarla.
 
 ### 5.7 Seguridad general

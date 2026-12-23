@@ -258,7 +258,7 @@ export default async function WhatsAppPage({
               <KpiSimple
                 titulo="Enviados hoy"
                 icono="send"
-                valor={`${numero(d.porTipoHoy.reduce((s, x) => s + x.n, 0))}/${d.ajustes.cupoDiario}`}
+                valor={`${numero(d.porTipoHoy.reduce((s, x) => (x.tipo === "FELICITACION" ? s : s + x.n), 0))}/${d.ajustes.cupoDiario}`}
                 pie={d.porTipoHoy.map((x) => `${TIPO[x.tipo]} ${x.n}`).join(" · ") || "Sin envíos"}
               />
               {(() => {

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/session";
 import { registrarBitacora } from "./bitacora";
 import { normalizarTelefono } from "./telefono";
-import { LATIDO_MAX_MS } from "./reglas";
+import { GASTA_CUPO, LATIDO_MAX_MS } from "./reglas";
 
 /**
  * Lo que el usuario ve y controla de SU número en Configuración: estado,
@@ -22,7 +22,7 @@ export async function cuentaDelUsuario(ownerId: string) {
   if (!cuenta) return null;
   const ahora = Date.now();
   const [enviadosHoy, ultimo, control, sinAcuse] = await Promise.all([
-    prisma.envioWhatsApp.count({ where: { cuentaId: cuenta.id, enviadoEn: { gte: startOfDay(new Date()) } } }),
+    prisma.envioWhatsApp.count({ where: { cuentaId: cuenta.id, enviadoEn: { gte: startOfDay(new Date()) }, ...GASTA_CUPO } }),
     prisma.envioWhatsApp.findFirst({ where: { cuentaId: cuenta.id }, orderBy: { enviadoEn: "desc" }, select: { enviadoEn: true } }),
     prisma.controlWhatsApp.findUnique({ where: { id: "global" }, select: { paroGlobal: true } }),
     // Enviados hace más de 10 min que WhatsApp nunca confirmó: sesión dañada.
