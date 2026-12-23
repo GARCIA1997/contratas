@@ -17,6 +17,7 @@ const VERBO: Record<QueueOpType, string> = {
   "contrata.editar": "Edición de contrata",
   "contrata.renovar": "Renovación",
   "cliente.unificar": "Unificación",
+  "cliente.pasarADeudor": "Pasar cliente a deudor",
   "deudor.abonar": "Abono de deudor",
   "cliente.cobrarVencidas": "Cobro de lo vencido",
   "cliente.abonarParcial": "Abono parcial",

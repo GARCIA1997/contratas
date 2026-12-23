@@ -81,6 +81,7 @@ const ETIQUETA_OPERACION: Record<string, string> = {
   "citas/crear": "Cita agendada",
   "citas/:id/entregar": "Cita entregada",
   "contratas/:id/marcar-deuda": "Pasó a deuda",
+  "clientes/:id/pasar-a-deudor": "Cliente pasó a deudor",
 };
 
 export function etiquetaOperacion(endpoint: string): string {

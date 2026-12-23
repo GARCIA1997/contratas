@@ -19,6 +19,7 @@ import { EliminarCliente } from "@/components/clientes/eliminar-cliente";
 import { HistorialContratas } from "@/components/clientes/historial-contratas";
 import { CobroVencido } from "@/components/clientes/cobro-vencido";
 import { AbonarModal } from "@/components/clientes/abonar-modal";
+import { PasarADeudor } from "@/components/clientes/pasar-a-deudor";
 import { ScorePagoBadge } from "@/components/score-pago-badge";
 import { CitaCard } from "@/components/citas/cita-card";
 import { cn, formatMoneda } from "@/lib/utils";
@@ -342,6 +343,10 @@ export default function ClientePerfilPage() {
           administrar={esAdmin && ownerId ? { ownerId } : undefined}
         />
       </div>
+
+      {esAdmin && ownerId && (
+        <PasarADeudor ownerId={ownerId} cliente={perfil} citasPendientes={citasPendientes?.length ?? 0} />
+      )}
     </div>
   );
 }
