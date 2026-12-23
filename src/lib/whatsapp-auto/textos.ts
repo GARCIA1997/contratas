@@ -51,7 +51,7 @@ export function nombreRemitente(nombre: string | null | undefined): string | nul
   return primerNombre(nombre) || null;
 }
 
-function primerNombre(nombre: string): string {
+export function primerNombre(nombre: string): string {
   const p = nombre.trim().split(/\s+/)[0] ?? "";
   return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : "";
 }

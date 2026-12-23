@@ -36,6 +36,7 @@ import {
   type PeriodoEstado,
 } from "@/lib/services/estado-resultados";
 import { citasPendientesOrdenadas } from "@/lib/citas";
+import type { ClienteParaFelicitar } from "@/lib/felicitaciones";
 import type { CitaLocal } from "@/lib/offline/db";
 
 /**
@@ -810,6 +811,37 @@ export async function getConfiguracion(
     ...cfg,
     modoFechasQuincenal: cfg.modoFechasQuincenal as import("@prisma/client").ModoQuincenal,
   };
+}
+
+/**
+ * Clientes con sus contratas y cuotas, para armar la campaña de
+ * felicitaciones. Tres lecturas por `ownerId` y se cruza en memoria: una
+ * consulta por contrata sería lenta en carteras grandes.
+ */
+export async function getClientesParaFelicitar(ownerId: string): Promise<ClienteParaFelicitar[]> {
+  if (!db) return [];
+  const [clientes, contratas, pagos] = await Promise.all([
+    db.clientes.where("ownerId").equals(ownerId).toArray(),
+    db.contratas.where("ownerId").equals(ownerId).toArray(),
+    db.pagos.where("ownerId").equals(ownerId).toArray(),
+  ]);
+  const pagosDe = new Map<string, PagoLocal[]>();
+  for (const p of pagos) {
+    const lista = pagosDe.get(p.contrataId);
+    if (lista) lista.push(p);
+    else pagosDe.set(p.contrataId, [p]);
+  }
+  const contratasDe = new Map<string, ClienteParaFelicitar["contratas"]>();
+  for (const c of contratas) {
+    if (c._deletedAt) continue;
+    const contrata = { convertidaADeuda: c.convertidaADeuda, pagos: pagosDe.get(c.id) ?? [] };
+    const lista = contratasDe.get(c.clienteId);
+    if (lista) lista.push(contrata);
+    else contratasDe.set(c.clienteId, [contrata]);
+  }
+  return clientes
+    .filter((c) => !c._deletedAt)
+    .map((c) => ({ id: c.id, nombre: c.nombre, telefono: c.telefono, contratas: contratasDe.get(c.id) ?? [] }));
 }
 
 /** Espejo offline de `computeRutaDelDia`: mismos datos, leídos de IndexedDB. */

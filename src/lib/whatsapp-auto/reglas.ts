@@ -21,6 +21,7 @@ export const PRIORIDAD: Record<TipoMensajeWhatsApp, number> = {
   DEUDOR: 2,
   COBRANZA: 2,
   PRESENTACION: 3,
+  FELICITACION: 3,
 };
 
 /**

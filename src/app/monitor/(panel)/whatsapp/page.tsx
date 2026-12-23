@@ -32,6 +32,7 @@ const TIPO: Record<string, string> = {
   VENCIDA: "Vencida",
   DEUDOR: "Deudor",
   PRESENTACION: "Presentación",
+  FELICITACION: "Felicitación",
   CONFIRMACION_BAJA: "Confirmación",
   PRUEBA: "Prueba",
 };

@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Saludo } from "@/components/saludo";
+import { CampanaFestivaCard } from "@/components/campanas/campana-festiva-card";
 import { TendenciaChart } from "@/components/tendencia-chart";
 import { AccesoEstadoResultadosIcono } from "@/components/estado-resultados/acceso-icono";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
@@ -106,6 +107,8 @@ export default function DashboardPage() {
         </div>
         {esAdmin && <AccesoEstadoResultadosIcono />}
       </div>
+
+      {esAdmin && ownerId && <CampanaFestivaCard ownerId={ownerId} />}
 
       <div className="flex gap-1 rounded-lg bg-muted p-1 md:max-w-sm">
         {FILTROS.map((f) => (

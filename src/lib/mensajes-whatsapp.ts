@@ -3,6 +3,7 @@ import { es } from "date-fns/locale";
 import type { TipoContrata } from "@prisma/client";
 import { formatMoneda } from "@/lib/utils";
 import { anclarFechaCliente } from "@/lib/fechas";
+import { primerNombre } from "@/lib/whatsapp-auto/textos";
 
 /**
  * Todos los mensajes de WhatsApp que la app le manda al cliente, en un solo
@@ -287,6 +288,33 @@ export function mensajePresentacionCliente(opts: {
       ``,
     ],
     cierre: [`🙏 *¡Gracias por su confianza!*`, ``],
+  });
+}
+
+/* ── Felicitación en fechas festivas ───────────────────────────────────── */
+
+/**
+ * La plantilla la puede editar el usuario; `{nombre}` y `{negocio}` se
+ * sustituyen por cliente. La marca que abre y cierra no es editable.
+ */
+export function mensajeFelicitacion(opts: {
+  nombreApp: string;
+  clienteNombre: string;
+  titulo: string;
+  icono: string;
+  plantilla: string;
+}): string {
+  // Con función y no con texto: un "$&" en el nombre del negocio se
+  // interpretaría como patrón de reemplazo.
+  const texto = opts.plantilla
+    .trim()
+    .replace(/\{nombre\}/gi, () => primerNombre(opts.clienteNombre))
+    .replace(/\{negocio\}/gi, () => opts.nombreApp);
+  return envolver({
+    nombreApp: opts.nombreApp,
+    icono: opts.icono,
+    titulo: opts.titulo,
+    cuerpo: [texto, ``],
   });
 }
 

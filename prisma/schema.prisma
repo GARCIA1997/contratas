@@ -509,6 +509,8 @@ enum TipoMensajeWhatsApp {
   /// Cobranza insistente (CobranzaDeudor).
   COBRANZA
   PRESENTACION
+  /// Campaña festiva que el usuario lanza desde inicio (src/lib/felicitaciones.ts).
+  FELICITACION
   CONFIRMACION_BAJA
   /// Enviado a mano desde el monitor para comprobar que el número funciona.
   PRUEBA

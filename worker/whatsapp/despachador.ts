@@ -27,7 +27,7 @@ import { marcarEnvioRechazado, marcarRestringida, SinWhatsApp, type Sesion } fro
  * Despachador (P3). Por cada cuenta conectada y sin pausa, en cada vuelta
  * manda a lo más UN mensaje de WhatsApp (que puede juntar varios avisos del
  * mismo destinatario), respetando:
- *  - prioridad: recibos → recordatorios de cuota → deudores → presentación;
+ *  - prioridad: recibos → recordatorios de cuota → deudores → presentación y felicitaciones;
  *  - cupo de 100 diarios (los recibos y confirmaciones nunca se bloquean);
  *  - horario 9–19 para todo menos recibos y confirmaciones;
  *  - espaciado aleatorio entre mensajes;
@@ -118,6 +118,7 @@ async function intentarUno(
     if (m.tipo === "VENCIDA") return cuenta.activo && cuenta.vencidas;
     if (m.tipo === "DEUDOR") return cuenta.activo && cuenta.deudores;
     if (m.tipo === "COBRANZA") return cuenta.activo;
+    if (m.tipo === "FELICITACION") return cuenta.activo;
     if (m.tipo === "PRESENTACION") return presentacionPermitida && m.campanaId === campana?.id;
     return false;
   };
@@ -443,6 +444,12 @@ async function armarTexto(cuenta: Cuenta, mensajes: MensajeWhatsApp[], nombreApp
     return { texto, validos: [m], cancelados };
   }
 
+  if (tipo0 === "FELICITACION") {
+    const motivo = await motivoCancelarFelicitacion(cuenta.ownerId, m, ahora);
+    if (motivo) return { texto: null, validos, cancelados: [{ id: m.id, motivo }] };
+    return { texto: m.texto, validos: [m], cancelados };
+  }
+
   if (tipo0 === "PRESENTACION") {
     const ya = await prisma.presentacionWhatsApp.findUnique({
       where: { cuentaId_telefono: { cuentaId: cuenta.id, telefono } },
@@ -456,6 +463,22 @@ async function armarTexto(cuenta: Cuenta, mensajes: MensajeWhatsApp[], nombreApp
   }
 
   return { texto: null, validos, cancelados: [{ id: m.id, motivo: `Tipo desconocido ${tipo0}` }] };
+}
+
+/** Una felicitación solo sirve en su fecha y a quien sigue siendo cliente activo. */
+async function motivoCancelarFelicitacion(ownerId: string, m: MensajeWhatsApp, ahora: Date): Promise<string | null> {
+  const { hasta } = (m.datos ?? {}) as { hasta?: string };
+  if (!hasta || ahora > new Date(hasta)) return "La fecha festiva ya pasó";
+  const cliente = await prisma.cliente.findFirst({
+    where: {
+      id: m.clienteId ?? "",
+      ownerId,
+      contratas: { some: { convertidaADeuda: false, pagos: { some: { pagado: false } } } },
+    },
+    select: { telefono: true },
+  });
+  if (!cliente) return "El cliente ya no tiene contratas activas";
+  return normalizarTelefono(cliente.telefono) === m.telefono ? null : "El cliente cambió de teléfono";
 }
 
 /** El recibo ya no corresponde: el cobro se revirtió, cambió el teléfono o esperó demasiado. */
