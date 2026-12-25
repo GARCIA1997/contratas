@@ -4,17 +4,20 @@ import { HttpError } from "@/lib/session";
 import { getConfig } from "@/lib/config";
 import { mensajeFelicitacion } from "@/lib/mensajes-whatsapp";
 import { destinatariosFelicitacion, festividadVigente, type FestividadVigente } from "@/lib/felicitaciones";
-import { registrarBitacora } from "./bitacora";
-import { LATIDO_MAX_MS, PRIORIDAD } from "./reglas";
+import { registrarBitacora, ultimaVinculacion } from "./bitacora";
+import { esNumeroNuevo, LATIDO_MAX_MS, PRIORIDAD } from "./reglas";
 
 /**
  * Campaña de felicitaciones por WhatsApp automático. Aquí solo se encola: el
- * worker la manda dentro del horario, una cada 10 s y fuera del cupo diario.
+ * worker la manda dentro del horario, una cada 10 s y fuera del cupo diario
+ * (más despacio en un número recién vinculado: ver reglas.ts).
  */
 
 export type EstadoFelicitacion = {
   /** El número está conectado, encendido y sin pausas, y el worker responde. */
   automatico: boolean;
+  /** Número recién vinculado: salen más despacio. */
+  numeroNuevo: boolean;
   mensajes: { clienteId: string | null; estado: EstadoMensajeWhatsApp }[];
 };
 
@@ -57,7 +60,8 @@ function exigirVigente(campana: string): FestividadVigente {
 
 export async function estadoFelicitacion(ownerId: string, campana: string): Promise<EstadoFelicitacion> {
   const { cuenta, disponible } = await cuentaDisponible(ownerId);
-  if (!cuenta) return { automatico: false, mensajes: [] };
+  if (!cuenta) return { automatico: false, numeroNuevo: false, mensajes: [] };
+  const vinculadaEn = await ultimaVinculacion(cuenta.id);
   const mensajes = await prisma.mensajeWhatsApp.findMany({
     where: {
       cuentaId: cuenta.id,
@@ -67,7 +71,7 @@ export async function estadoFelicitacion(ownerId: string, campana: string): Prom
     },
     select: { clienteId: true, estado: true },
   });
-  return { automatico: disponible, mensajes };
+  return { automatico: disponible, numeroNuevo: esNumeroNuevo(vinculadaEn, new Date()), mensajes };
 }
 
 async function destinatariosEnBase(ownerId: string, clienteIds: string[]) {

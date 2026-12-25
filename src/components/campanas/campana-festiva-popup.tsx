@@ -9,7 +9,7 @@ import { confirmar } from "@/lib/dialogo";
 import { MAX_CUOTAS_ATRASADAS, type FestividadVigente } from "@/lib/felicitaciones";
 import { mensajeFelicitacion } from "@/lib/mensajes-whatsapp";
 import { linkWhatsApp } from "@/lib/whatsapp";
-import { FELICITACION_CADA_MS } from "@/lib/whatsapp-auto/reglas";
+import { DIAS_NUMERO_NUEVO, FELICITACION_CADA_MS, FELICITACION_NUMERO_NUEVO_CADA_MS } from "@/lib/whatsapp-auto/reglas";
 
 type Destinatario = CampanaFestiva["destinatarios"][number];
 
@@ -70,13 +70,20 @@ export function CampanaFestivaPopup({
   );
 }
 
+/** Qué tan rápido salen, para que nadie espere que terminen antes de lo real. */
+function textoRitmo(cuantas: number, numeroNuevo: boolean): string {
+  const cadaMs = numeroNuevo ? FELICITACION_NUMERO_NUEVO_CADA_MS : FELICITACION_CADA_MS;
+  const minutos = Math.max(1, Math.ceil((cuantas * cadaMs) / 60_000));
+  const motivo = numeroNuevo ? `Tu número se vinculó hace menos de ${DIAS_NUMERO_NUEVO} días, así que van más despacio. ` : "";
+  return `${motivo}Sale una cada ${cadaMs / 1000} segundos (cerca de ${minutos} min en total) y no cuenta para tu límite diario de mensajes.`;
+}
+
 /** Solo aparece si el espacio tiene WhatsApp automático funcionando, o algo en cola que detener. */
 function EnvioAutomatico({ campana }: { campana: CampanaFestiva }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pendientes = campana.destinatarios.filter((d) => d.estado === "pendiente");
   const enCola = campana.destinatarios.filter((d) => d.estado === "en_cola").length;
-  const minutos = Math.max(1, Math.ceil((pendientes.length * FELICITACION_CADA_MS) / 60_000));
 
   async function ejecutar(pregunta: string, aceptar: string, accion: () => Promise<void>) {
     if (!(await confirmar(pregunta, { aceptar }))) return;
@@ -93,7 +100,7 @@ function EnvioAutomatico({ campana }: { campana: CampanaFestiva }) {
 
   const enviar = () =>
     ejecutar(
-      `Se enviarán ${pendientes.length} felicitaciones desde tu WhatsApp automático.\n\nSale una cada ${FELICITACION_CADA_MS / 1000} segundos (cerca de ${minutos} min en total) y no cuenta para tu límite diario de mensajes. Solo se envía dentro de tu horario; los recibos van primero.`,
+      `Se enviarán ${pendientes.length} felicitaciones desde tu WhatsApp automático.\n\n${textoRitmo(pendientes.length, campana.numeroNuevo)} Solo se envía dentro de tu horario; los recibos van primero.`,
       `Enviar ${pendientes.length}`,
       () => campana.enviarAutomatico(pendientes.map((d) => d.clienteId))
     );

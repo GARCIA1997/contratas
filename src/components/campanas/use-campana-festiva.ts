@@ -43,7 +43,7 @@ const url = (campana: string) => `/api/campanas/felicitacion?campana=${campana}`
 
 /** Estado del envío automático. Sin señal queda como "no disponible" y se envía a mano. */
 function useAutomatico(campana: string) {
-  const [estado, setEstado] = useState<EstadoFelicitacion>({ automatico: false, mensajes: [] });
+  const [estado, setEstado] = useState<EstadoFelicitacion>({ automatico: false, numeroNuevo: false, mensajes: [] });
   const consultar = useCallback(async () => {
     try {
       const res = await fetch(url(campana), { cache: "no-store" });
@@ -95,6 +95,7 @@ export function useCampanaFestiva(ownerId: string, festividad: FestividadVigente
     destinatarios,
     sinTelefono: lista?.sinTelefono ?? 0,
     automatico: estado.automatico,
+    numeroNuevo: estado.numeroNuevo,
     nombreApp: config?.nombreApp ?? "Kredired",
     marcarEnviado: (clienteId: string) =>
       actualizar((a) => ({ enviados: Array.from(new Set([...a.enviados, clienteId])) })),

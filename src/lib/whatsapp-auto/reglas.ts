@@ -97,6 +97,34 @@ export function recibosListosEn(
 /** Ritmo de la campaña de felicitaciones: una cada 10 segundos. */
 export const FELICITACION_CADA_MS = 10_000;
 
+/**
+ * Días en que un número cuenta como recién vinculado. El 24-dic-2026 WhatsApp
+ * desvinculó una cuenta a los 4 minutos de vincularla, tras 12 felicitaciones
+ * a una cada 10 s: en estos días van más espaciadas.
+ */
+export const DIAS_NUMERO_NUEVO = 7;
+
+/** Ritmo promedio en un número recién vinculado: una cada 30 segundos. */
+export const FELICITACION_NUMERO_NUEVO_CADA_MS = 30_000;
+
+/** El worker revisa la cola cada 5 s: en promedio esto se suma a cada pausa. */
+const ESPERA_DE_REVISION_MS = 2_500;
+
+/** `vinculadaEn` null = no hay registro de la vinculación: es un número antiguo. */
+export function esNumeroNuevo(vinculadaEn: Date | null, ahora: Date): boolean {
+  return vinculadaEn !== null && ahora.getTime() - vinculadaEn.getTime() < DIAS_NUMERO_NUEVO * 24 * 60 * 60_000;
+}
+
+/** Pausa tras una felicitación: fija, o con ±20 % al azar si el número es nuevo. */
+export function espaciadoFelicitacionMs(
+  vinculadaEn: Date | null,
+  ahora: Date,
+  azar: () => number = Math.random
+): number {
+  if (!esNumeroNuevo(vinculadaEn, ahora)) return FELICITACION_CADA_MS;
+  return Math.round((FELICITACION_NUMERO_NUEVO_CADA_MS - ESPERA_DE_REVISION_MS) * (0.8 + azar() * 0.4));
+}
+
 /** Pausa aleatoria entre un mensaje y el siguiente del mismo número, en ms. */
 export function espaciadoMs(tipo: TipoMensajeWhatsApp, azar: () => number = Math.random): number {
   const [min, max] =
