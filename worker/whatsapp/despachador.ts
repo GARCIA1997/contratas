@@ -4,13 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { anclarFechaCliente } from "@/lib/fechas";
 import { mensajeRecordatorio, otrasCuotasAtrasadas, mensajeRecordatorioAbono, type ContrataDelAviso, type CuotaPendiente } from "@/lib/mensajes-whatsapp";
 import { saldoActual } from "@/lib/services/deudores";
-import { registrarBitacora } from "@/lib/whatsapp-auto/bitacora";
+import { registrarBitacora, ultimaVinculacion } from "@/lib/whatsapp-auto/bitacora";
 import {
   GASTA_CUPO,
   RECIBO_VIGENCIA_MS,
   cupoPresentacion,
   recibosListosEn,
   enHorario,
+  espaciadoFelicitacionMs,
   espaciadoMs,
   esTransaccional,
 } from "@/lib/whatsapp-auto/reglas";
@@ -30,7 +31,8 @@ import { marcarEnvioRechazado, marcarRestringida, SinWhatsApp, type Sesion } fro
  * mismo destinatario), respetando:
  *  - prioridad: recibos → recordatorios de cuota → deudores → presentación y felicitaciones;
  *  - cupo de 100 diarios (los recibos y confirmaciones nunca se bloquean; las
- *    felicitaciones van fuera del cupo, una cada 10 s);
+ *    felicitaciones van fuera del cupo, una cada 10 s, o cada 30 s en
+ *    promedio los primeros días de un número);
  *  - horario 9–19 para todo menos recibos y confirmaciones;
  *  - espaciado aleatorio entre mensajes;
  *  - "a lo más una vez": se marca ENVIANDO antes de mandar.
@@ -257,6 +259,8 @@ async function intentarUno(
   if (primero.tipo === "FELICITACION") {
     masTarde(proximoRecibo, t + MIN_ENTRE_MENSAJES_MS);
     masTarde(proximoEnvio, t + MIN_ENTRE_MENSAJES_MS);
+    // Al final: si la consulta falla, las pausas de arriba ya quedaron puestas.
+    masTarde(proximaFelicitacion, t + espaciadoFelicitacionMs(await ultimaVinculacion(cuenta.id), ahora));
   } else if (esTransaccional(primero.tipo)) {
     proximoRecibo.set(cuenta.id, t + espaciadoMs("RECIBO"));
     masTarde(proximoEnvio, t + MIN_ENTRE_MENSAJES_MS);

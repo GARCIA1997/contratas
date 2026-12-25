@@ -19,3 +19,13 @@ export async function registrarBitacora(evento: {
     })
     .catch(() => undefined);
 }
+
+/** Última vez que se vinculó el número. `null` = hace más de lo que guarda la bitácora (90 días). */
+export async function ultimaVinculacion(cuentaId: string): Promise<Date | null> {
+  const fila = await prisma.bitacoraWhatsApp.findFirst({
+    where: { cuentaId, tipo: "vinculacion_iniciada" },
+    orderBy: { creadoEn: "desc" },
+    select: { creadoEn: true },
+  });
+  return fila?.creadoEn ?? null;
+}

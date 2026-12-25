@@ -7,14 +7,14 @@ const { fake } = vi.hoisted(() => ({
     cliente: { findMany: vi.fn() },
     configuracion: { findUnique: vi.fn(async () => ({ nombreApp: "Kredired" })) },
     mensajeWhatsApp: { createMany: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
-    bitacoraWhatsApp: { create: vi.fn(async () => ({})) },
+    bitacoraWhatsApp: { create: vi.fn(async () => ({})), findFirst: vi.fn() },
   },
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: fake }));
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 
-import { detenerFelicitaciones, encolarFelicitaciones } from "./felicitacion";
+import { detenerFelicitaciones, encolarFelicitaciones, estadoFelicitacion } from "./felicitacion";
 
 const CUENTA = { id: "w1", activo: true, estado: "CONECTADO", pausadaPorUsuario: false, pausadaPorAdmin: false };
 const conAtrasos = (id: string, n: number) => ({
@@ -97,4 +97,14 @@ it("detener solo quita lo pendiente de esa campaña y ese espacio", async () => 
     estado: "PENDIENTE",
     claveDedupe: { startsWith: "felicitacion:w1:navidad-2026:" },
   });
+});
+
+it.each([
+  ["vinculado ayer", new Date(2026, 11, 23, 10), true],
+  ["vinculado hace un mes", new Date(2026, 10, 24, 10), false],
+])("estadoFelicitacion avisa si el número es nuevo: %s", async (_, creadoEn, numeroNuevo) => {
+  fake.mensajeWhatsApp.findMany.mockResolvedValue([]);
+  fake.bitacoraWhatsApp.findFirst.mockResolvedValue({ creadoEn });
+  await expect(estadoFelicitacion("o1", "navidad-2026")).resolves.toEqual({ automatico: true, numeroNuevo, mensajes: [] });
+  expect(fake.bitacoraWhatsApp.findFirst.mock.calls[0][0].where).toEqual({ cuentaId: "w1", tipo: "vinculacion_iniciada" });
 });
