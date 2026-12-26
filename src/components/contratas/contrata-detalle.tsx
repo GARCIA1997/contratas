@@ -17,9 +17,10 @@ import {
 import type { TipoContrata } from "@prisma/client";
 import { FilaRegistro } from "@/components/fila-registro";
 import { CLASE_BOTON_BARRA, NavAcciones } from "@/components/nav-bar";
+import { Campo } from "@/components/formularios/campo";
+import { CampoMonto } from "@/components/formularios/campo-monto";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { EstadoBadge } from "@/components/estado-badge";
 import { cn, formatMoneda } from "@/lib/utils";
 import { estadoContrata, haTerminadoPeriodo, saldoPendiente } from "@/lib/contrata";
@@ -303,14 +304,14 @@ export function ContrataDetalle({
         void avisar(e instanceof Error ? e.message : "No se pudo eliminar");
         return;
       }
-      cerrarHacia("/contratas");
+      await cerrarHacia("/contratas");
       return;
     }
     const res = await fetch(`/api/contratas/${contrata.id}`, {
       method: "DELETE",
     });
     if (res.ok) {
-      cerrarHacia("/contratas");
+      await cerrarHacia("/contratas");
       router.refresh();
     } else {
       setBorrando(false);
@@ -505,17 +506,14 @@ export function ContrataDetalle({
                     )}
                     <div className="flex flex-wrap items-end gap-2">
                       <div className="min-w-[140px] flex-1 space-y-1">
-                        <label className="text-xs text-muted-foreground">
-                          Monto del abono
-                        </label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={montoAbono}
-                          onChange={(e) => setMontoAbono(e.target.value)}
-                          placeholder={`Pendiente ${formatMoneda(pendiente)}`}
-                        />
+                        <Campo id="monto-cuota" label="Monto del abono">
+                          <CampoMonto
+                            id="monto-cuota"
+                            value={montoAbono}
+                            onChange={setMontoAbono}
+                            placeholder={`Pendiente ${formatMoneda(pendiente).replace("$", "")}`}
+                          />
+                        </Campo>
                       </div>
                       <Button
                         size="sm"

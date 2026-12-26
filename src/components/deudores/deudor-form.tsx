@@ -2,15 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { BarraGuardar } from "@/components/formularios/barra-guardar";
+import { Campo } from "@/components/formularios/campo";
+import { CampoMonto } from "@/components/formularios/campo-monto";
+import { Formulario, Seccion } from "@/components/formularios/formulario";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
 import { syncAll } from "@/lib/offline/sync";
 import { guardarOperacion } from "@/lib/offline/guardar";
 import { mensajeDeError } from "@/lib/offline/conexion";
 import { useIdempotencia } from "@/lib/offline/use-idempotencia";
 import { rutas } from "@/lib/rutas";
+import { useErrores } from "@/lib/use-errores";
+import { soloErrores } from "@/lib/validar-captura";
 import { useCerrarHacia } from "@/lib/use-navegacion";
 
 export type DeudorInicial = {
@@ -34,22 +38,21 @@ export function DeudorForm({ inicial }: { inicial?: DeudorInicial }) {
     inicial ? String(inicial.deudaInicial) : ""
   );
   const [notas, setNotas] = useState(inicial?.notas ?? "");
+  const { errores, mostrar, limpiar } = useErrores();
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!nombre.trim()) return setError("El nombre es obligatorio");
-    const deuda = parseFloat(deudaInicial || "0");
-    if (isNaN(deuda) || deuda < 0) return setError("Deuda inválida");
+    if (mostrar(soloErrores({ nombre: !nombre.trim() && "Escribe el nombre" }))) return;
 
     setGuardando(true);
 
     const datos = {
       nombre: nombre.trim(),
       telefono: telefono.trim() || null,
-      deudaInicial: deuda,
+      deudaInicial: Number(deudaInicial),
       notas: notas.trim() || null,
     };
 
@@ -70,7 +73,7 @@ export function DeudorForm({ inicial }: { inicial?: DeudorInicial }) {
       });
       idem.confirmado();
       if (r.enServidor && ownerId) await syncAll(ownerId, { forzar: true });
-      cerrarHacia(rutas.deudor(id));
+      await cerrarHacia(rutas.deudor(id));
       if (r.enServidor) router.refresh();
     } catch (e) {
       setError(mensajeDeError(e));
@@ -81,53 +84,31 @@ export function DeudorForm({ inicial }: { inicial?: DeudorInicial }) {
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="nombre">Nombre</Label>
-          <Input
-            id="nombre"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="telefono">Teléfono</Label>
-          <Input
-            id="telefono"
-            type="tel"
-            inputMode="tel"
-            value={telefono}
-            onChange={(e) => setTelefono(e.target.value)}
-            placeholder="Para enviarle recordatorios por WhatsApp"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="deuda">Deuda inicial</Label>
-          <Input
-            id="deuda"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={deudaInicial}
-            onChange={(e) => setDeudaInicial(e.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="notas">Notas</Label>
-          <Input
-            id="notas"
-            value={notas}
-            onChange={(e) => setNotas(e.target.value)}
-            placeholder="Opcional"
-          />
-        </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" className="w-full" disabled={guardando}>
-          {guardando ? "Guardando…" : editando ? "Guardar cambios" : "Crear deudor"}
-        </Button>
-      </form>
+      <Formulario onSubmit={onSubmit} onCampo={limpiar}>
+        <Seccion titulo="Deuda">
+          <Campo id="deuda" label="Deuda inicial">
+            <CampoMonto id="deuda" grande placeholder="0" value={deudaInicial} onChange={setDeudaInicial} />
+          </Campo>
+        </Seccion>
+
+        <Seccion titulo="Deudor">
+          <Campo id="nombre" label="Nombre" error={errores.nombre}>
+            <Input id="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre y apellido" />
+          </Campo>
+          <Campo id="telefono" label="Teléfono">
+            <Input id="telefono" type="tel" inputMode="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Para recordatorios por WhatsApp" />
+          </Campo>
+          <Campo id="notas" label="Notas">
+            <Input id="notas" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Opcional" />
+          </Campo>
+        </Seccion>
+
+        <BarraGuardar
+          texto={editando ? "Guardar cambios" : "Crear deudor"}
+          guardando={guardando}
+          error={error}
+        />
+      </Formulario>
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { modoLocalActivo } from "@/lib/offline/modo-local";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2, UserPlus } from "lucide-react";
+import { Campo } from "@/components/formularios/campo";
+import { Formulario } from "@/components/formularios/formulario";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -11,6 +13,9 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { avisar, confirmar } from "@/lib/dialogo";
+import { soltarGuardia } from "@/lib/guardia-salida";
+import { useErrores } from "@/lib/use-errores";
+import { soloErrores } from "@/lib/validar-captura";
 
 type Usuario = {
   id: string;
@@ -18,6 +23,8 @@ type Usuario = {
   email: string;
   rol: "ADMIN" | "VIEWER";
 };
+
+const CONTRASENA_MINIMA = 6;
 
 export function UsuariosPanel({
   usuarios,
@@ -34,6 +41,7 @@ export function UsuariosPanel({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rol, setRol] = useState<"ADMIN" | "VIEWER">("VIEWER");
+  const { errores, mostrar, limpiar } = useErrores();
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -41,6 +49,13 @@ export function UsuariosPanel({
     e.preventDefault();
     setError(null);
     if (modoLocalActivo()) return setError("Enciende la sincronización para hacer este cambio.");
+    const hayErrores = mostrar(
+      soloErrores({
+        email: !/^\S+@\S+$/.test(email.trim()) && "Escribe un correo válido",
+        password: password.length < CONTRASENA_MINIMA && `Al menos ${CONTRASENA_MINIMA} caracteres`,
+      })
+    );
+    if (hayErrores) return;
     setGuardando(true);
     const res = await fetch("/api/usuarios", {
       method: "POST",
@@ -62,6 +77,7 @@ export function UsuariosPanel({
     setEmail("");
     setPassword("");
     setRol("VIEWER");
+    await soltarGuardia();
     router.refresh();
   }
 
@@ -94,7 +110,7 @@ export function UsuariosPanel({
           <p className="mb-3 flex items-center gap-1 text-sm font-medium">
             <UserPlus className="size-4" /> Nuevo usuario
           </p>
-          <form onSubmit={crear} className="space-y-3">
+          <Formulario onSubmit={crear} onCampo={limpiar} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="nombre">Nombre</Label>
@@ -121,31 +137,23 @@ export function UsuariosPanel({
                 </p>
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Contraseña (mín. 6)</Label>
+            <Campo id="email" label="Email" error={errores.email}>
+              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Campo>
+            <Campo id="password" label="Contraseña" error={errores.password} ayuda="Mínimo 6 caracteres">
               <Input
                 id="password"
                 type="password"
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                required
               />
-            </div>
+            </Campo>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={guardando}>
               {guardando ? "Creando…" : "Crear usuario"}
             </Button>
-          </form>
+          </Formulario>
         </CardContent>
       </Card>
 

@@ -1,18 +1,16 @@
 "use client";
 
-import { errorDeMontos } from "@/lib/contrata";
 import { useEffect, useRef, useState } from "react";
-import { format } from "date-fns";
-import { es } from "date-fns/locale";
 import type { TipoContrata } from "@prisma/client";
 import { EnlaceCierre } from "@/components/enlace-cierre";
+import { BarraGuardar, ResumenEntrega } from "@/components/formularios/barra-guardar";
+import { Campo } from "@/components/formularios/campo";
+import { CamposPrestamo } from "@/components/formularios/campos-prestamo";
+import { Formulario, Seccion } from "@/components/formularios/formulario";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FechaInput } from "@/components/ui/fecha-input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoneda } from "@/lib/utils";
-import { useCampoEntero } from "@/lib/use-campo-entero";
 import { syncAll } from "@/lib/offline/sync";
 import { obtenerPreview, prepararEntregaLocal } from "@/lib/offline/entrega-local";
 import {
@@ -30,6 +28,8 @@ import {
 } from "@/components/contratas/recibo-entrega";
 import { usePrimerPago } from "@/lib/offline/use-primer-pago";
 import { rutas } from "@/lib/rutas";
+import { useErrores } from "@/lib/use-errores";
+import { erroresPrestamo } from "@/lib/validar-captura";
 
 type DatosUnificacion = {
   tipo: TipoContrata;
@@ -112,13 +112,13 @@ export function UnificarForm({
   const [monto, setMonto] = useState("");
   const [montoTocado, setMontoTocado] = useState(false);
   const [numCuotas, setNumCuotas] = useState(cuotasPorDefecto);
-  const campoCuotas = useCampoEntero(numCuotas, setNumCuotas);
   const [fechaInicio, setFechaInicio] = usePrimerPago(tipo);
   const [abono, setAbono] = useState("");
   const [notas, setNotas] = useState("");
   const [beneficiario, setBeneficiario] = useState<EleccionBeneficiario>(null);
   const abonoTocado = useRef(false);
   const [fechas, setFechas] = useState<string[]>([]);
+  const { errores, mostrar, limpiar } = useErrores();
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -185,21 +185,20 @@ export function UnificarForm({
     if (seleccionadas.size < 2) {
       return setError("Selecciona al menos dos contratas para unificar");
     }
-    const abonoNum = parseFloat(abono);
-    if (!montoNum || montoNum <= 0) return setError("Monto inválido");
-    if (!abonoNum || abonoNum <= 0) return setError("Abono inválido");
-    const errMontos = errorDeMontos(montoNum, abonoNum);
-    if (errMontos) return setError(errMontos);
-    if (!cubreDeuda)
-      return setError(
-        `El monto debe cubrir el saldo seleccionado (${formatMoneda(saldoSeleccionado)})`
-      );
+    const prestamo = erroresPrestamo({ monto, abono, numCuotas, maxCuotas, fechaInicio });
+    const hayErrores = mostrar({
+      ...prestamo,
+      ...(!prestamo.monto && !cubreDeuda
+        ? { monto: `Debe cubrir el saldo elegido (${formatMoneda(saldoSeleccionado)})` }
+        : {}),
+    });
+    if (hayErrores) return;
 
     const contrataIds = Array.from(seleccionadas);
     const input: DatosUnificacion = {
       tipo,
       monto: montoNum,
-      abono: abonoNum,
+      abono: Number(abono),
       fechaInicio,
       numCuotas,
       notas: notas.trim() || null,
@@ -331,149 +330,56 @@ export function UnificarForm({
         </CardContent>
       </Card>
 
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label>Tipo de la contrata nueva</Label>
-          <div className="grid grid-cols-3 gap-2">
-            {(["SEMANAL", "QUINCENAL", "MENSUAL"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTipo(t)}
-                className={`h-10 rounded-full border text-sm font-medium transition-colors ${
-                  tipo === t
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-input bg-background"
-                }`}
-              >
-                {TIPO_LABEL[t]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="monto">Monto nuevo</Label>
-            <Input
-              id="monto"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={monto}
-              onChange={(e) => {
-                setMontoTocado(true);
-                setMonto(e.target.value);
-              }}
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cuotas">Cuotas</Label>
-            <Input
-              id="cuotas"
-              {...campoCuotas}
-              min="1"
-              max={maxCuotas}
-              required
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="fecha">Primer pago</Label>
-            <FechaInput
-              id="fecha" value={fechaInicio} onChange={setFechaInicio} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="abono">Abono (editable)</Label>
-            <Input
-              id="abono"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={abono}
-              onChange={(e) => {
-                abonoTocado.current = true;
-                setAbono(e.target.value);
-              }}
-              required
-            />
-          </div>
-        </div>
-
-        <SelectorBeneficiario
-          ownerId={ownerId}
-          clienteId={clienteId}
-          clienteNombre={clienteNombre}
-          value={beneficiario}
-          onChange={setBeneficiario}
+      <Formulario onSubmit={onSubmit} onCampo={(id) => limpiar(id, ...(id === "monto" ? ["abono"] : []))}>
+        <CamposPrestamo
+          titulo="Contrata nueva"
+          captura={{ tipo, monto, abono, numCuotas, maxCuotas, fechaInicio }}
+          fechas={fechas}
+          errores={errores}
+          onTipo={setTipo}
+          onMonto={(m) => {
+            setMontoTocado(true);
+            setMonto(m);
+          }}
+          onCuotas={(n) => {
+            limpiar("cuotas");
+            setNumCuotas(n);
+          }}
+          onFecha={(f) => {
+            limpiar("fecha");
+            setFechaInicio(f);
+          }}
+          onAbono={(a) => {
+            abonoTocado.current = true;
+            setAbono(a);
+          }}
         />
 
-        <div className="space-y-2">
-          <Label htmlFor="notas">Notas</Label>
-          <Input
-            id="notas"
-            value={notas}
-            onChange={(e) => setNotas(e.target.value)}
-            placeholder="Opcional"
+        <Seccion titulo="Extra">
+          <SelectorBeneficiario
+            ownerId={ownerId}
+            clienteId={clienteId}
+            clienteNombre={clienteNombre}
+            value={beneficiario}
+            onChange={setBeneficiario}
           />
-        </div>
+          <Campo id="notas" label="Notas">
+            <Input id="notas" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Opcional" />
+          </Campo>
+        </Seccion>
 
-        <Card className={cubreDeuda ? "border-pagado/30" : "border-vencido/30"}>
-          <CardContent className="p-4 text-center">
-            <p className="text-xs text-muted-foreground">
-              {seleccionadas.size < 2
-                ? "Selecciona al menos 2 contratas"
-                : cubreDeuda
-                  ? "Se entregará al cliente"
-                  : "Falta cubrir"}
-            </p>
-            <p
-              className={`text-2xl font-bold ${cubreDeuda ? "text-pagado" : "text-vencido"}`}
-            >
-              {seleccionadas.size >= 2
-                ? formatMoneda(
-                    cubreDeuda ? entregar : saldoSeleccionado - montoNum
-                  )
-                : "—"}
-            </p>
-          </CardContent>
-        </Card>
-
-        {fechas.length > 0 && (
-          <Card>
-            <CardContent className="p-4">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">
-                {fechas.length} pagos de {formatMoneda(parseFloat(abono) || 0)}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {fechas.map((f, i) => (
-                  <span
-                    key={i}
-                    className="rounded bg-muted px-1.5 py-0.5 text-[11px]"
-                  >
-                    {i + 1}. {format(new Date(f), "d MMM", { locale: es })}
-                  </span>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {error && <p className="text-sm text-destructive">{error}</p>}
-
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={guardando || !cubreDeuda}
-        >
-          {guardando ? "Unificando…" : "Unificar contratas"}
-        </Button>
-      </form>
+        <BarraGuardar
+          texto="Unificar contratas"
+          guardando={guardando}
+          textoGuardando="Unificando…"
+          error={error}
+          resumen={
+            seleccionadas.size >= 2 && (
+              <ResumenEntrega cubre={cubreDeuda} monto={cubreDeuda ? entregar : saldoSeleccionado - montoNum} />
+            )
+          }
+        />
+      </Formulario>
     </div>
   );
 }

@@ -40,7 +40,7 @@ export function EliminarCliente({
         lote: [{ type: "cliente.eliminar", payload: { clienteId: id } }],
       });
       if (r.enServidor && ownerId) await syncAll(ownerId, { forzar: true });
-      cerrarHacia("/clientes");
+      await cerrarHacia("/clientes");
       if (r.enServidor) router.refresh();
     } catch (e) {
       setBorrando(false);

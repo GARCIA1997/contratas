@@ -1,21 +1,18 @@
 "use client";
 
-import { errorDeMontos } from "@/lib/contrata";
-import { coincideBusqueda } from "@/lib/texto";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
-import { format } from "date-fns";
-import { es } from "date-fns/locale";
-import { Check } from "lucide-react";
+import { Search, UserPlus } from "lucide-react";
 import type { TipoContrata } from "@prisma/client";
-import { Button } from "@/components/ui/button";
+import { BarraGuardar, ResumenEntrega } from "@/components/formularios/barra-guardar";
+import { Campo } from "@/components/formularios/campo";
+import { CamposPrestamo } from "@/components/formularios/campos-prestamo";
+import { Formulario, Seccion } from "@/components/formularios/formulario";
+import { ClienteFijo, SelectorCliente, type ClienteOpcion } from "@/components/formularios/selector-cliente";
 import { Input } from "@/components/ui/input";
-import { FechaInput } from "@/components/ui/fecha-input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoneda } from "@/lib/utils";
-import { anclarFechaCliente } from "@/lib/fechas";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
 import { syncAll } from "@/lib/offline/sync";
 import { verificarClienteNuevo, type Verificacion } from "@/lib/offline/verificar-cliente";
@@ -36,10 +33,9 @@ import {
 } from "@/components/contratas/contrata-creada";
 import { usePrimerPago } from "@/lib/offline/use-primer-pago";
 import { rutas } from "@/lib/rutas";
+import { useErrores } from "@/lib/use-errores";
+import { erroresPrestamo, soloErrores } from "@/lib/validar-captura";
 import { useCerrarHacia } from "@/lib/use-navegacion";
-import { useCampoEntero } from "@/lib/use-campo-entero";
-
-export type ClienteOpcion = { id: string; nombre: string };
 
 type DatosContrata = {
   tipo: TipoContrata;
@@ -123,7 +119,6 @@ export function ContrataForm({
         ? clientes.find((c) => c.id === inicial?.clienteId)?.nombre ?? ""
         : "")
   );
-  const [sugerenciasAbiertas, setSugerenciasAbiertas] = useState(false);
   const [clienteNombre, setClienteNombre] = useState("");
   // A nombre de quién va (función "beneficiarios"); null = del propio cliente.
   const [beneficiario, setBeneficiario] = useState<EleccionBeneficiario>(null);
@@ -134,7 +129,6 @@ export function ContrataForm({
   const [numCuotas, setNumCuotas] = useState(
     inicial?.numCuotas ?? cuotasPorDefecto
   );
-  const campoCuotas = useCampoEntero(numCuotas, setNumCuotas);
   // Al crear se sugiere un periodo después de la entrega (hoy, o el día de
   // la cita agendada que se está convirtiendo); al editar se respeta la
   // fecha que ya tiene la contrata.
@@ -149,6 +143,7 @@ export function ContrataForm({
   const abonoTocado = useRef(editando);
   const [fechas, setFechas] = useState<string[]>([]);
   const [incluirOtras, setIncluirOtras] = useState(false);
+  const { errores, mostrar, limpiar } = useErrores();
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [avisoCliente, setAvisoCliente] = useState<Exclude<Verificacion, { tipo: "nuevo" }> | null>(null);
@@ -161,11 +156,6 @@ export function ContrataForm({
   const [creada, setCreada] = useState<ContrataCreada | null>(null);
   const [claveRecibo, setClaveRecibo] = useState<string | null>(null);
   const [conClienteNuevo, setConClienteNuevo] = useState(false);
-
-  const sugerencias = useMemo(() => {
-    if (!clienteQuery.trim()) return clientes.slice(0, 6);
-    return clientes.filter((c) => coincideBusqueda(c.nombre, clienteQuery)).slice(0, 6);
-  }, [clientes, clienteQuery]);
 
   const ownerId = claims.ready ? claims.ownerId : null;
 
@@ -225,27 +215,29 @@ export function ContrataForm({
   function elegirCliente(c: ClienteOpcion) {
     setClienteId(c.id);
     setClienteQuery(c.nombre);
-    setSugerenciasAbiertas(false);
+    limpiar("cliente");
+  }
+
+  function errorCliente(): string | null {
+    if (clienteMode === "nuevo") return clienteNombre.trim() ? null : "Escribe el nombre del cliente";
+    return clienteFijo || clienteId ? null : "Elige un cliente de la lista";
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
-    const montoNum = parseFloat(monto);
-    const abonoNum = parseFloat(abono);
-    if (!montoNum || montoNum <= 0) return setError("Monto inválido");
-    if (!abonoNum || abonoNum <= 0) return setError("Abono inválido");
-    const errMontos = errorDeMontos(montoNum, abonoNum);
-    if (errMontos) return setError(errMontos);
-    if (clienteMode === "existente" && !clienteFijo && !clienteId)
-      return setError("Elige un cliente de la lista");
-    if (clienteMode === "nuevo" && !clienteNombre.trim())
-      return setError("Escribe el nombre del cliente");
-    if (incluirOtras && montoNum < saldoOtras)
-      return setError(
-        `El monto debe cubrir el saldo pendiente de sus otras contratas (${formatMoneda(saldoOtras)})`
-      );
+    const montoNum = Number(monto);
+    const abonoNum = Number(abono);
+    const prestamo = erroresPrestamo({ monto, abono, numCuotas, maxCuotas, fechaInicio });
+    const hayErrores = mostrar({
+      ...soloErrores({ cliente: errorCliente() }),
+      ...prestamo,
+      ...(!prestamo.monto && incluirOtras && montoNum < saldoOtras
+        ? { monto: `Debe cubrir lo pendiente de sus otras contratas (${formatMoneda(saldoOtras)})` }
+        : {}),
+    });
+    if (hayErrores) return;
 
     const input = {
       tipo,
@@ -302,7 +294,7 @@ export function ContrataForm({
     });
     idem.confirmado();
     if (r.enServidor && ownerId) await syncAll(ownerId, { forzar: true });
-    cerrarHacia(rutas.contrata(contrataId));
+    await cerrarHacia(rutas.contrata(contrataId));
     router.refresh();
   }
 
@@ -377,85 +369,68 @@ export function ContrataForm({
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <form onSubmit={onSubmit} className="space-y-4">
-        {/* Cliente */}
-        <div className="space-y-2">
-          {!clienteFijo && (
-            <div className="flex items-center justify-between">
-              <Label>Cliente</Label>
+      <Formulario onSubmit={onSubmit} onCampo={(id) => limpiar(id, ...(id === "monto" ? ["abono"] : []))}>
+        <Seccion titulo="Cliente">
+          {clienteFijo ? (
+            <ClienteFijo nombre={clientePreseleccionado!.nombre} />
+          ) : (
+            <>
+              <Campo
+                id="cliente"
+                label={clienteMode === "existente" ? "¿A quién le entregas?" : "Nombre del cliente nuevo"}
+                error={errores.cliente}
+              >
+                {clienteMode === "existente" ? (
+                  <SelectorCliente
+                    id="cliente"
+                    clientes={clientes}
+                    clienteId={clienteId}
+                    query={clienteQuery}
+                    onQuery={(texto) => {
+                      setClienteQuery(texto);
+                      setClienteId("");
+                    }}
+                    onElegir={elegirCliente}
+                  />
+                ) : (
+                  <Input
+                    id="cliente"
+                    value={clienteNombre}
+                    onChange={(e) => setClienteNombre(e.target.value)}
+                    placeholder="Nombre y apellido"
+                  />
+                )}
+              </Campo>
               <button
                 type="button"
-                className="text-xs text-primary underline-offset-2 hover:underline"
+                className="flex min-h-8 items-center gap-1.5 text-sm font-medium text-primary"
                 onClick={() => {
+                  limpiar("cliente");
                   setClienteMode((m) => (m === "existente" ? "nuevo" : "existente"));
-                  setSugerenciasAbiertas(false);
                 }}
               >
-                {clienteMode === "existente" ? "+ Nuevo cliente" : "Elegir existente"}
-              </button>
-            </div>
-          )}
-
-          {clienteFijo ? (
-            <div className="flex h-11 items-center gap-2 rounded-2xl border border-input bg-secondary/50 px-4">
-              <Check className="size-4 text-primary" />
-              <span className="text-sm font-medium">
-                {clientePreseleccionado!.nombre}
-              </span>
-            </div>
-          ) : clienteMode === "existente" ? (
-            <div className="relative">
-              <Input
-                value={clienteQuery}
-                onChange={(e) => {
-                  setClienteQuery(e.target.value);
-                  setClienteId("");
-                  setSugerenciasAbiertas(true);
-                }}
-                onFocus={() => setSugerenciasAbiertas(true)}
-                onBlur={() =>
-                  setTimeout(() => setSugerenciasAbiertas(false), 120)
-                }
-                placeholder="Escribe para buscar…"
-                autoComplete="off"
-              />
-              {sugerenciasAbiertas && sugerencias.length > 0 && (
-                <ul className="glass absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-2xl p-1 shadow-lg">
-                  {sugerencias.map((c) => (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => elegirCliente(c)}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-accent ${
-                          clienteId === c.id ? "bg-accent" : ""
-                        }`}
-                      >
-                        {c.nombre}
-                        {clienteId === c.id && (
-                          <Check className="size-4 text-primary" />
-                        )}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {sugerenciasAbiertas &&
-                clienteQuery.trim() &&
-                sugerencias.length === 0 && (
-                  <div className="glass absolute z-10 mt-1 w-full rounded-2xl p-3 text-sm text-muted-foreground shadow-lg">
-                    Sin coincidencias.
-                  </div>
+                {clienteMode === "existente" ? (
+                  <>
+                    <UserPlus className="size-4" /> Es un cliente nuevo
+                  </>
+                ) : (
+                  <>
+                    <Search className="size-4" /> Elegir uno existente
+                  </>
                 )}
-            </div>
-          ) : (
-            <Input
-              value={clienteNombre}
-              onChange={(e) => setClienteNombre(e.target.value)}
-              placeholder="Nombre del nuevo cliente"
+              </button>
+            </>
+          )}
+          {!editando && clienteMode === "existente" && clienteId && (
+            <SelectorBeneficiario
+              ownerId={ownerId}
+              clienteId={clienteId}
+              clienteNombre={clientes.find((c) => c.id === clienteId)?.nombre ?? clientePreseleccionado?.nombre ?? "el cliente"}
+              value={beneficiario}
+              onChange={setBeneficiario}
             />
           )}
-        </div>
+        </Seccion>
 
         {/* Igual que el checkbox de renovar: el cliente puede llegar con
             atrasos en OTRA contrata y liquidarlos en el mismo viaje en el
@@ -498,141 +473,32 @@ export function ContrataForm({
           </Card>
         )}
 
-        {/* Tipo */}
-        <div className="space-y-2">
-          <Label>Tipo</Label>
-          <div className="grid grid-cols-3 gap-2">
-            {(["SEMANAL", "QUINCENAL", "MENSUAL"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTipo(t)}
-                className={`h-10 rounded-full border text-sm font-medium transition-colors ${
-                  tipo === t
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-input bg-background"
-                }`}
-              >
-                {t === "SEMANAL"
-                  ? "Semanal"
-                  : t === "QUINCENAL"
-                    ? "Quincenal"
-                    : "Mensual"}
-              </button>
-            ))}
-          </div>
-        </div>
+        <CamposPrestamo
+          titulo="Préstamo"
+          captura={{ tipo, monto, abono, numCuotas, maxCuotas, fechaInicio }}
+          fechas={fechas}
+          errores={errores}
+          onTipo={setTipo}
+          onMonto={setMonto}
+          onCuotas={(n) => {
+            limpiar("cuotas");
+            setNumCuotas(n);
+          }}
+          onFecha={(f) => {
+            limpiar("fecha");
+            setFechaInicio(f);
+          }}
+          onAbono={(a) => {
+            abonoTocado.current = true;
+            setAbono(a);
+          }}
+        />
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="monto">Monto</Label>
-            <Input
-              id="monto"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={monto}
-              onChange={(e) => setMonto(e.target.value)}
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cuotas">Cuotas</Label>
-            <Input
-              id="cuotas"
-              {...campoCuotas}
-              min="1"
-              max={maxCuotas}
-              required
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="fecha">Primer pago</Label>
-            <FechaInput
-              id="fecha" value={fechaInicio} onChange={setFechaInicio} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="abono">Abono (editable)</Label>
-            <Input
-              id="abono"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={abono}
-              onChange={(e) => {
-                abonoTocado.current = true;
-                setAbono(e.target.value);
-              }}
-              required
-            />
-          </div>
-        </div>
-
-        {!editando && clienteMode === "existente" && clienteId && (
-          <SelectorBeneficiario
-            ownerId={ownerId}
-            clienteId={clienteId}
-            clienteNombre={clientes.find((c) => c.id === clienteId)?.nombre ?? clientePreseleccionado?.nombre ?? "el cliente"}
-            value={beneficiario}
-            onChange={setBeneficiario}
-          />
-        )}
-
-        <div className="space-y-2">
-          <Label htmlFor="notas">Notas</Label>
-          <Input
-            id="notas"
-            value={notas}
-            onChange={(e) => setNotas(e.target.value)}
-            placeholder="Opcional"
-          />
-        </div>
-
-        {/* Solo tiene sentido mostrar el neto cuando hay algo que restar —
-            si no se marcó "incluir otras" (o no hay otras), el monto en sí
-            YA es lo que se entrega, sin un cálculo aparte que mostrar. */}
-        {otras && otras.length > 0 && incluirOtras && (
-          <Card className={cubreOtras ? "border-pagado/30" : "border-vencido/30"}>
-            <CardContent className="p-4 text-center">
-              <p className="text-xs text-muted-foreground">
-                {cubreOtras ? "Se entregará al cliente" : "Falta cubrir"}
-              </p>
-              <p
-                className={`text-2xl font-bold ${cubreOtras ? "text-pagado" : "text-vencido"}`}
-              >
-                {formatMoneda(cubreOtras ? entregar : saldoOtras - montoNumPreview)}
-              </p>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Preview de fechas */}
-        {fechas.length > 0 && (
-          <Card>
-            <CardContent className="p-4">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">
-                {fechas.length} pagos de {formatMoneda(parseFloat(abono) || 0)}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {fechas.map((f, i) => (
-                  <span
-                    key={i}
-                    className="rounded bg-muted px-1.5 py-0.5 text-[11px]"
-                  >
-                    {i + 1}. {format(anclarFechaCliente(f), "d MMM", { locale: es })}
-                  </span>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Seccion titulo="Extra">
+          <Campo id="notas" label="Notas">
+            <Input id="notas" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Opcional" />
+          </Campo>
+        </Seccion>
 
         {avisoCliente && claims.ready && claims.ownerId && (
           <AvisoClienteExistente
@@ -651,10 +517,19 @@ export function ContrataForm({
             onCancelar={() => setAvisoCliente(null)}
           />
         )}
-        <Button type="submit" className="w-full" disabled={guardando || !!avisoCliente}>
-          {guardando ? "Guardando…" : editando ? "Guardar cambios" : "Crear contrata"}
-        </Button>
-      </form>
+        <BarraGuardar
+          texto={editando ? "Guardar cambios" : "Crear contrata"}
+          guardando={guardando}
+          disabled={!!avisoCliente}
+          error={error}
+          resumen={
+            // Sin otras contratas que descontar, el monto ya es lo que se entrega.
+            incluirOtras && (
+              <ResumenEntrega cubre={cubreOtras} monto={cubreOtras ? entregar : saldoOtras - montoNumPreview} />
+            )
+          }
+        />
+      </Formulario>
     </div>
   );
 }

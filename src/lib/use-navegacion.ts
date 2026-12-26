@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { soltarGuardia } from "@/lib/guardia-salida";
 import { NAV_APP, actualizarPila, type Navegador } from "@/lib/navegacion";
 
 /**
@@ -52,7 +53,8 @@ export function useVolver(nav: Navegador = NAV_APP) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  return useCallback(() => {
+  return useCallback(async () => {
+    await soltarGuardia();
     if (leerPila().length > 1) {
       router.back();
       return;
@@ -71,7 +73,8 @@ export function useCerrarHacia() {
   const router = useRouter();
 
   return useCallback(
-    (url: string) => {
+    async (url: string) => {
+      await soltarGuardia();
       const actual = leerPila();
       if (actual[actual.length - 2] === url) {
         router.back();

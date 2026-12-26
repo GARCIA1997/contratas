@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { dinero, fechaHora } from "./formato";
 import { etiquetaOrigenCliente } from "./origen";
 import type { DetalleContrataMonitor } from "@/lib/monitor/contrata-detalle";
+import { useCampoMonto } from "@/lib/use-campo-monto";
 
 const dia = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { timeZone: "UTC", day: "2-digit", month: "short" });
 
@@ -197,6 +198,7 @@ type Pago = DetalleContrataMonitor["pagos"][number];
 
 function FilaCuota({ pago, abono, bloqueada, onCorregido }: { pago: Pago; abono: number; bloqueada: boolean; onCorregido: () => void }) {
   const [valor, setValor] = useState(String(pago.montoAbonado));
+  const campoValor = useCampoMonto(valor, setValor);
   const [motivo, setMotivo] = useState("");
   const [estado, setEstado] = useState<"listo" | "enviando" | { error: string }>("listo");
   const enCurso = useRef(false);
@@ -253,13 +255,7 @@ function FilaCuota({ pago, abono, bloqueada, onCorregido }: { pago: Pago; abono:
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
             <input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={abono}
-              step="0.01"
-              value={valor}
-              onChange={(e) => setValor(e.target.value)}
+              {...campoValor}
               aria-label={`Abonado correcto de la cuota ${pago.numeroCuota}`}
               className={`w-24 rounded-md bg-surface-container-lowest px-2 py-1 font-code-sm text-code-sm text-on-surface outline-none ring-1 ${
                 valido ? "ring-outline-variant focus:ring-primary" : "ring-error"
