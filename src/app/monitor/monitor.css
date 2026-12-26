@@ -14,6 +14,10 @@
   font-family: var(--font-inter), "Inter", system-ui, sans-serif;
   font-feature-settings: "tnum" 1, "cv05" 1;
 }
+/* iOS toma del body el color de la franja de la hora. */
+body:has(#monitor) {
+  background: #0c1321;
+}
 #monitor .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
   font-weight: normal;
