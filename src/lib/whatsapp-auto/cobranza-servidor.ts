@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/session";
-import { enviarAUsuarios } from "@/lib/push";
+import { notificar } from "@/lib/services/notificaciones";
 import { saldoActual } from "@/lib/services/deudores";
 import { rutas } from "@/lib/rutas";
 import { registrarBitacora } from "./bitacora";
@@ -107,7 +107,7 @@ export async function accionCobranza(ownerId: string, deudorId: string, accion: 
  * (lo llama el cron de alertas cada 5 min). Una notificación por deudor
  * aunque haya mandado varios mensajes.
  */
-export async function avisarRespuestasDeudores(enviar = enviarAUsuarios) {
+export async function avisarRespuestasDeudores(enviar = notificar) {
   const pendientes = await prisma.respuestaDeudor.findMany({
     where: { notificadaEn: null },
     orderBy: { recibidaEn: "asc" },
@@ -131,6 +131,8 @@ export async function avisarRespuestasDeudores(enviar = enviarAUsuarios) {
     const pausada = ultimo.deudor.cobranza?.estado === "PAUSADA";
     const extracto = ultimo.texto.length > 90 ? `${ultimo.texto.slice(0, 90)}…` : ultimo.texto;
     await enviar(admins.get(ownerId) ?? [], {
+      tipo: "RESPUESTA_DEUDOR",
+      clave: `respuesta:${ultimo.id}`,
       title: `${ultimo.deudor.nombre} respondió`,
       body: `«${extracto}»${lista.length > 1 ? ` (+${lista.length - 1})` : ""}${pausada ? " · Cobranza en pausa" : ""}`,
       url: rutas.deudor(deudorId),

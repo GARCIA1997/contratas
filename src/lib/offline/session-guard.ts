@@ -27,6 +27,7 @@ export async function onAuthChange(userId: string | null): Promise<void> {
         database.abonosDeudor,
         database.configuracion,
         database.writeQueue,
+        database.notificaciones,
       ],
       async () => {
         await Promise.all([
@@ -37,6 +38,7 @@ export async function onAuthChange(userId: string | null): Promise<void> {
           database.abonosDeudor.clear(),
           database.configuracion.clear(),
           database.writeQueue.clear(),
+          database.notificaciones.clear(),
         ]);
       }
     );

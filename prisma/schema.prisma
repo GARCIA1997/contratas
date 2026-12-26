@@ -46,6 +46,11 @@ model User {
   /// Se otorga con `npx tsx scripts/acceso-monitor.ts <correo>`.
   accesoMonitor Boolean @default(false)
 
+  /// Avisos que esta persona apagó en Configuración → Notificaciones. Se
+  /// guarda lo apagado (no lo encendido) para que un tipo nuevo llegue solo.
+  notificacionesApagadas TipoNotificacion[] @default([])
+  notificaciones         Notificacion[]
+
   // Espacio de trabajo: null = dueño de su propio espacio (registro público);
   // con valor = miembro invitado del espacio de ese dueño (creado desde
   // Configuración → Usuarios). Todos los datos del miembro se scopean al
@@ -73,6 +78,34 @@ model PushSubscription {
 
   @@index([ownerId])
   @@index([userId])
+}
+
+enum TipoNotificacion {
+  COBROS_HOY
+  RESPUESTA_DEUDOR
+  RESUMEN_SEMANAL
+  INCIDENTE_WHATSAPP
+}
+
+/// Bandeja de avisos de cada persona (pantalla Notificaciones). Se guarda al
+/// mandar el aviso, tenga o no push activo. Vive 30 días.
+model Notificacion {
+  id       String           @id @default(cuid())
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+  tipo     TipoNotificacion
+  titulo   String
+  cuerpo   String
+  url      String
+  /// Identidad del aviso (p. ej. "cobros:2026-12-26"): si el cron se repite,
+  /// no se duplica ni se vuelve a mandar el push.
+  clave    String
+  leidaEn  DateTime?
+  creadaEn DateTime         @default(now())
+
+  @@unique([userId, clave])
+  @@index([userId, creadaEn])
+  @@index([creadaEn])
 }
 
 // NextAuth adapter models (Google OAuth + sessions)

@@ -90,9 +90,15 @@ src/
   2. Pon `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` en `.env`.
      Sin claves, la función se desactiva sola.
   3. Cada usuario activa las notificaciones desde Settings → Notificaciones.
+     Ahí mismo elige qué avisos recibe (cobros de hoy, resumen semanal,
+     respuestas de deudores).
   4. Envío diario a todos: `POST /api/push/recordatorio` con cabecera
      `x-cron-secret: <CRON_SECRET>` (programar con crontab, ver `deploy/crontab.example`).
      El botón «Probar» envía el recordatorio solo al usuario actual.
+
+- **Bandeja de notificaciones** (`/notificaciones`, campana en Inicio): guarda
+  cada aviso 30 días, haya o no push. El mismo cron diario arma los lunes el
+  resumen semanal (entregado y cobrado contra la semana anterior).
 
 > El push se compila e integra vía `worker/index.js` (handlers `push` y
 > `notificationclick`). La entrega real requiere HTTPS (o localhost) y un

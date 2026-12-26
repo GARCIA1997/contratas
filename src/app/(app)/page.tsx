@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { NavAcciones } from "@/components/nav-bar";
+import { CampanaNotificaciones } from "@/components/notificaciones/campana";
 import { Saludo } from "@/components/saludo";
 import { CampanaFestivaCard } from "@/components/campanas/campana-festiva-card";
 import { TendenciaChart } from "@/components/tendencia-chart";
@@ -66,6 +67,7 @@ export default function DashboardPage() {
   const entregado = kpis.montoEntregadoMes;
   const nombre = claims.ready ? claims.nombre : null;
   const esAdmin = claims.ready ? claims.esAdmin : false;
+  const userId = claims.ready ? claims.userId : null;
   const totalEstimadoPorEntregar = (citasPendientes ?? []).reduce(
     (s, c) => s + c.montoEstimado,
     0
@@ -101,11 +103,10 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      {esAdmin && (
-        <NavAcciones>
-          <AccesoEstadoResultadosIcono />
-        </NavAcciones>
-      )}
+      <NavAcciones>
+        {esAdmin && <AccesoEstadoResultadosIcono />}
+        {userId && <CampanaNotificaciones userId={userId} />}
+      </NavAcciones>
       <div className="space-y-1">
         <Saludo nombre={nombre} />
         <p className="text-sm text-muted-foreground">Resumen de tu cartera</p>

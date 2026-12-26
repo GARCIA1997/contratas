@@ -32,6 +32,8 @@ export const DETALLES: Record<string, Detalle> = {
   "/calculadora": { titulo: "Calculadora", padre: fijo("/contratas") },
   "/estado-resultados": { titulo: "Estado de resultados", padre: fijo("/") },
 
+  "/notificaciones": { titulo: "Notificaciones", padre: fijo("/") },
+
   "/clientes/ver": { titulo: "Cliente", padre: fijo("/clientes") },
   "/clientes/nuevo": { titulo: "Nuevo cliente", padre: fijo("/clientes") },
   "/clientes/editar": { titulo: "Editar cliente", padre: conId(rutas.cliente, "/clientes") },

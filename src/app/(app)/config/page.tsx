@@ -16,6 +16,7 @@ import { CuentaPanel } from "@/components/config/cuenta-panel";
 import { InstallButton } from "@/components/pwa/install-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificacionesPanel } from "@/components/pwa/notificaciones-panel";
+import { PreferenciasNotificaciones } from "@/components/notificaciones/preferencias";
 import { DiagnosticoSync } from "@/components/offline/diagnostico-sync";
 import { WhatsAppAutomatico } from "@/components/config/whatsapp-automatico";
 import { AppWhatsAppSelector } from "@/components/config/app-whatsapp";
@@ -103,6 +104,7 @@ export default function ConfigPage() {
         <h2 className="text-sm font-semibold text-muted-foreground">
           Notificaciones
         </h2>
+        <PreferenciasNotificaciones esAdmin={esAdmin} />
         <NotificacionesPanel />
       </div>
 

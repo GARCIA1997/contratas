@@ -1,5 +1,6 @@
 import { db } from "@/lib/offline/db";
 import { calidadConexion, fetchConTimeout } from "@/lib/offline/conexion";
+import { syncNotificaciones } from "@/lib/offline/notificaciones";
 
 type ContrataApi = {
   id: string;
@@ -418,10 +419,11 @@ async function ejecutarSync(ownerId: string, enSerie: boolean): Promise<boolean>
     () => syncDeudores(ownerId),
     () => syncConfiguracion(ownerId),
     () => syncCitas(ownerId),
+    () => syncNotificaciones(),
   ];
   try {
     if (enSerie) {
-      // En red lenta, cinco peticiones a la vez solo se estorban entre sí:
+      // En red lenta, seis peticiones a la vez solo se estorban entre sí:
       // compiten por un ancho de banda mínimo y todas tardan más. En serie
       // cada una avanza a su ritmo y la app puede usar lo que ya llegó.
       const resultados: boolean[] = [];
@@ -470,7 +472,7 @@ export function syncAll(
 ): Promise<boolean> {
   const calidad = calidadConexion();
   if (calidad === "sin-red") return Promise.resolve(false);
-  // En red lenta el sync automático no corre solo: son cinco peticiones y
+  // En red lenta el sync automático no corre solo: son seis peticiones y
   // cerca de 1 MB, suficiente para dejar la app inservible varios minutos
   // en 3G. El botón «Recargar datos» pasa `forzar` y sí lo ejecuta, porque
   // ahí el usuario decidió esperar a cambio de datos frescos.
