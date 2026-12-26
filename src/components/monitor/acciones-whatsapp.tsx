@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { coincideBusqueda } from "@/lib/texto";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useCampoEntero } from "@/lib/use-campo-entero";
 import { avisar, confirmar as pedirConfirmacion } from "@/lib/dialogo";
 import {
   AJUSTES_POR_DEFECTO,
@@ -481,6 +482,8 @@ function opciones(desde: number, hasta: number, etiqueta: (n: number) => string)
   ));
 }
 
+const CUPO_MINIMO = 20;
+
 const dias = (n: number) => `${n} día${n === 1 ? "" : "s"}`;
 
 /**
@@ -496,6 +499,8 @@ export function FormAjustesEnvio({ cuentaId, inicial }: { cuentaId: string; inic
     setEstado(null);
     setA((x) => ({ ...x, [k]: v }));
   };
+  const campoCupo = useCampoEntero(a.cupoDiario, (n) => cambiar("cupoDiario", n));
+  const cupoInvalido = a.cupoDiario < CUPO_MINIMO || a.cupoDiario > CUPO_MAXIMO;
   const avisos = avisosPorCuota(a);
   const sinCambios = JSON.stringify(a) === JSON.stringify(inicial);
 
@@ -596,20 +601,18 @@ export function FormAjustesEnvio({ cuentaId, inicial }: { cuentaId: string; inic
           <div className="flex flex-wrap items-center gap-space-xs font-body-sm text-body-sm text-on-surface">
             Máximo
             <input
-              type="number"
-              min={20}
-              max={CUPO_MAXIMO}
-              className={cn(SELECT, "w-20")}
-              value={a.cupoDiario}
-              onChange={(e) => cambiar("cupoDiario", Number(e.target.value))}
+              {...campoCupo}
+              aria-label="Máximo de mensajes al día"
+              aria-invalid={cupoInvalido}
+              className={cn(SELECT, "w-20", cupoInvalido && "ring-1 ring-error")}
             />
-            mensajes al día (hasta {CUPO_MAXIMO})
+            mensajes al día (de {CUPO_MINIMO} a {CUPO_MAXIMO})
           </div>
         </fieldset>
       </div>
 
       <div className="flex flex-wrap items-center gap-space-sm">
-        <button type="submit" disabled={guardando || sinCambios || a.avisoDiasAntes.length === 0} className={cn(BOTON, TONOS.primario)}>
+        <button type="submit" disabled={guardando || sinCambios || cupoInvalido || a.avisoDiasAntes.length === 0} className={cn(BOTON, TONOS.primario)}>
           <span className="material-symbols-outlined text-[15px]">save</span>
           {guardando ? "Guardando…" : "Guardar ajustes"}
         </button>

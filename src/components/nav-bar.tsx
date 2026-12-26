@@ -7,6 +7,7 @@ import { ChevronLeft } from "lucide-react";
 import { CalculadoraBasicaBoton } from "@/components/calculadora/calculadora-basica-boton";
 import { ControlSync } from "@/components/offline/control-sync";
 import { pantallaDe, type Pantalla } from "@/lib/navegacion";
+import { puedeSalir } from "@/lib/guardia-salida";
 import { useRegistrarNavegacion, useVolver } from "@/lib/use-navegacion";
 import { cn } from "@/lib/utils";
 
@@ -51,7 +52,9 @@ export function NavBar({ ownerId, children }: { ownerId: string; children: React
   return (
     <MarcoNavegacion
       pantalla={pantalla}
-      onVolver={volver}
+      onVolver={async () => {
+        if (await puedeSalir()) await volver();
+      }}
       // Inicio saluda por nombre en su contenido: ese es su título grande.
       tituloGrande={pantalla.esRaiz && pathname !== "/"}
       ancho="max-w-lg md:max-w-3xl lg:max-w-5xl"

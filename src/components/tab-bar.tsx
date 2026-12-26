@@ -50,7 +50,7 @@ export function TabBar({
                   <span className="absolute inset-x-0.5 inset-y-0.5 -z-10 rounded-2xl bg-primary/12 ring-1 ring-primary/15" />
                 )}
                 <Icon className="size-5" strokeWidth={active ? 2.3 : 2} />
-                <span className="max-w-full truncate px-0.5">{label}</span>
+                <span className="max-w-full truncate px-0.5 leading-tight">{label}</span>
               </Link>
             </li>
           );

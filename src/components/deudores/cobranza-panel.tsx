@@ -4,12 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { MessageSquareWarning, MessageCircleReply, Pause, Play, Square } from "lucide-react";
+import { Campo } from "@/components/formularios/campo";
+import { CampoCantidad } from "@/components/formularios/campo-cantidad";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { FechaInput } from "@/components/ui/fecha-input";
 import { Label } from "@/components/ui/label";
+import { useErrores } from "@/lib/use-errores";
 import { cn } from "@/lib/utils";
+import { errorEntero, soloErrores } from "@/lib/validar-captura";
 import { confirmar } from "@/lib/dialogo";
 import { DIAS_POSIBLES, MINUTOS_POSIBLES, NIVELES, etiquetaIntervalo, textoCobranza } from "@/lib/whatsapp-auto/cobranza";
 
@@ -57,6 +60,7 @@ export function CobranzaPanel({
 }) {
   const [estado, setEstado] = useState<Estado | null | "sin-red">(null);
   const [editando, setEditando] = useState(false);
+  const { errores, mostrar } = useErrores();
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -68,7 +72,7 @@ export function CobranzaPanel({
   const [escalarCada, setEscalarCada] = useState(2);
   const [fin, setFin] = useState<Fin>("manual");
   const [terminaEn, setTerminaEn] = useState("");
-  const [maxMensajes, setMaxMensajes] = useState("6");
+  const [maxMensajes, setMaxMensajes] = useState(6);
   const [pausarAlResponder, setPausarAlResponder] = useState(true);
 
   const url = `/api/deudores/${deudorId}/cobranza`;
@@ -122,14 +126,23 @@ export function CobranzaPanel({
       setEscalarCada(c.escalarCada ?? 2);
       setFin(c.terminaEn ? "fecha" : c.maxMensajes ? "mensajes" : "manual");
       setTerminaEn(c.terminaEn ? c.terminaEn.slice(0, 10) : "");
-      setMaxMensajes(String(c.maxMensajes ?? 6));
+      setMaxMensajes(c.maxMensajes ?? 6);
       setPausarAlResponder(c.pausarAlResponder);
     }
     setError(null);
     setEditando(true);
   }
 
+  function erroresDeCaptura() {
+    return soloErrores({
+      "escalar-cada": escalar && nivel < 3 && errorEntero(escalarCada, 1, 10),
+      "max-mensajes": fin === "mensajes" && errorEntero(maxMensajes, 1, 60),
+      termina: fin === "fecha" && !terminaEn && "Elige la fecha",
+    });
+  }
+
   async function guardar() {
+    if (mostrar(erroresDeCaptura())) return;
     const ok = await llamar("PUT", {
       cadaDias,
       cadaMinutos: unidad === "minutos" ? cadaMinutos : null,
@@ -137,7 +150,7 @@ export function CobranzaPanel({
       escalarCada: escalar && nivel < 3 ? escalarCada : null,
       fin,
       terminaEn: fin === "fecha" ? terminaEn || null : null,
-      maxMensajes: fin === "mensajes" ? Number(maxMensajes) || null : null,
+      maxMensajes: fin === "mensajes" ? maxMensajes : null,
       pausarAlResponder,
     });
     if (ok) setEditando(false);
@@ -292,20 +305,17 @@ export function CobranzaPanel({
                 ))}
               </div>
               {nivel < 3 && (
-                <label className="flex flex-wrap items-center gap-2 text-xs">
-                  <input type="checkbox" checked={escalar} onChange={(e) => setEscalar(e.target.checked)} />
-                  Subir de intensidad cada
-                  <Input
-                    type="number"
-                    min={1}
-                    max={10}
-                    value={escalarCada}
-                    disabled={!escalar}
-                    onChange={(e) => setEscalarCada(Math.max(1, Math.min(10, Number(e.target.value) || 1)))}
-                    className="h-8 w-16"
-                  />
-                  mensajes
-                </label>
+                <>
+                  <label className="flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={escalar} onChange={(e) => setEscalar(e.target.checked)} />
+                    Subir de intensidad poco a poco
+                  </label>
+                  {escalar && (
+                    <Campo id="escalar-cada" label="Cada cuántos mensajes" error={errores["escalar-cada"]} className="max-w-44">
+                      <CampoCantidad id="escalar-cada" min={1} max={10} value={escalarCada} onChange={setEscalarCada} />
+                    </Campo>
+                  )}
+                </>
               )}
             </div>
 
@@ -324,9 +334,15 @@ export function CobranzaPanel({
                   {texto}
                 </label>
               ))}
-              {fin === "fecha" && <FechaInput id="termina" value={terminaEn} onChange={setTerminaEn} />}
+              {fin === "fecha" && (
+                <Campo id="termina" label="Último día" error={errores.termina}>
+                  <FechaInput id="termina" value={terminaEn} onChange={setTerminaEn} />
+                </Campo>
+              )}
               {fin === "mensajes" && (
-                <Input type="number" min={1} max={60} value={maxMensajes} onChange={(e) => setMaxMensajes(e.target.value)} className="w-24" />
+                <Campo id="max-mensajes" label="Mensajes" error={errores["max-mensajes"]} className="max-w-44">
+                  <CampoCantidad id="max-mensajes" min={1} max={60} value={maxMensajes} onChange={setMaxMensajes} />
+                </Campo>
               )}
             </div>
 

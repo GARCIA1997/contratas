@@ -5,10 +5,12 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { HandCoins, MessageCircle } from "lucide-react";
+import { Campo } from "@/components/formularios/campo";
+import { CampoMonto } from "@/components/formularios/campo-monto";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popup } from "@/components/ui/popup";
+import { confirmar as preguntar } from "@/lib/dialogo";
 import { cn, formatMoneda } from "@/lib/utils";
 import { distribuirAbono, type ResultadoAbono } from "@/lib/services/abono";
 import { getContratasParaAbono } from "@/lib/offline/repo";
@@ -117,6 +119,19 @@ export function AbonarModal({
     setPersona("");
   }
 
+  const errorDeMas =
+    preview && preview.sobranteNoAplicado > 0
+      ? `Es más de lo que debe: sobran ${formatMoneda(preview.sobranteNoAplicado)}`
+      : undefined;
+
+  /** Un toque fuera (o Escape) no debe borrar un monto ya escrito. */
+  async function tocarFuera() {
+    if (cargando) return;
+    const sinGuardar = monto !== "" && !resultado;
+    if (sinGuardar && !(await preguntar("¿Descartar este abono? Aún no se registra.", { aceptar: "Descartar", peligro: true }))) return;
+    cerrar();
+  }
+
   async function confirmar() {
     if (!preview || preview.aplicaciones.length === 0) return;
     if (enCurso.current) return;
@@ -188,7 +203,7 @@ export function AbonarModal({
           bug ya documentado para el modal de confirmar cobro en Ruta). */}
       {montado &&
         createPortal(
-          <Popup open={abierto} onClose={cerrar} className="max-w-sm text-left">
+          <Popup open={abierto} onClose={tocarFuera} className="max-w-sm text-left">
             {resultado ? (
               <div className="space-y-3">
                 <div className="text-center">
@@ -269,19 +284,9 @@ export function AbonarModal({
                     </Select>
                   </div>
                 )}
-                <div className="space-y-2 text-left">
-                  <Label htmlFor="monto-abono">¿Cuánto te dio?</Label>
-                  <Input
-                    id="monto-abono"
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="0.01"
-                    autoFocus
-                    value={monto}
-                    onChange={(e) => setMonto(e.target.value)}
-                  />
-                </div>
+                <Campo id="monto-abono" label="¿Cuánto te dio?" error={errorDeMas} className="text-left">
+                  <CampoMonto id="monto-abono" grande placeholder="0" autoFocus value={monto} onChange={setMonto} />
+                </Campo>
 
                 {contratas === undefined && (
                   <p className="text-center text-xs text-muted-foreground">Cargando…</p>
@@ -322,12 +327,6 @@ export function AbonarModal({
                     ) : (
                       <p className="text-center text-xs text-muted-foreground">
                         Este cliente no tiene cuotas pendientes.
-                      </p>
-                    )}
-                    {preview.sobranteNoAplicado > 0 && (
-                      <p className="text-center text-xs text-destructive">
-                        Este monto es mayor a todo lo que el cliente debe — sobran{" "}
-                        {formatMoneda(preview.sobranteNoAplicado)}. Revisa la cantidad.
                       </p>
                     )}
                   </div>

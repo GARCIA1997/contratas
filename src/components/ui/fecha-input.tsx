@@ -16,6 +16,7 @@ import {
   startOfWeek,
 } from "date-fns";
 import { es } from "date-fns/locale";
+import { useAriaCampo } from "@/components/formularios/campo";
 import { Popup } from "@/components/ui/popup";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +53,7 @@ export function FechaInput({
   onChange: (valor: string) => void;
   className?: string;
 }) {
+  const aria = useAriaCampo();
   const [abierto, setAbierto] = useState(false);
   const [montado, setMontado] = useState(false);
   useEffect(() => setMontado(true), []);
@@ -75,8 +77,9 @@ export function FechaInput({
         id={id}
         type="button"
         onClick={abrir}
+        {...aria}
         className={cn(
-          "flex h-11 w-full items-center justify-between rounded-2xl border border-input/70 bg-secondary/50 px-4 py-2 text-left text-base transition-colors focus-visible:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm",
+          "flex h-11 w-full items-center justify-between rounded-2xl border border-input/70 aria-[invalid=true]:border-destructive aria-[invalid=true]:bg-destructive/5 bg-secondary/50 px-4 py-2 text-left text-base transition-colors focus-visible:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm",
           className
         )}
       >

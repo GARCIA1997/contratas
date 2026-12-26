@@ -4,14 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { ModoQuincenal, TipoContrata } from "@prisma/client";
 import { sugerirPrimerPago } from "@/lib/fechas";
+import { hoyISO } from "@/lib/hoy";
 import { getConfiguracion } from "@/lib/offline/repo";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
 import { CONFIG_DEFAULTS } from "@/lib/config";
-
-function hoyISO() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 /**
  * Estado de la fecha del primer pago en los formularios que entregan una

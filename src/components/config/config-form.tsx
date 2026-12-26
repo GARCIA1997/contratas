@@ -4,14 +4,42 @@ import { modoLocalActivo } from "@/lib/offline/modo-local";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ModoQuincenal } from "@prisma/client";
+import { Campo } from "@/components/formularios/campo";
+import { CampoCantidad } from "@/components/formularios/campo-cantidad";
+import { CampoMonto } from "@/components/formularios/campo-monto";
+import { Formulario, Seccion } from "@/components/formularios/formulario";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
 import type { ConfigView } from "@/lib/config";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
 import { syncConfiguracion } from "@/lib/offline/sync";
+import { soltarGuardia } from "@/lib/guardia-salida";
+import { useErrores } from "@/lib/use-errores";
+import { errorEntero, soloErrores } from "@/lib/validar-captura";
+
+const MAXIMO_CUOTAS = 52;
+
+const TASAS = [
+  { id: "tasaSemanal", label: "Semanal" },
+  { id: "tasaQuincenal", label: "Quincenal" },
+  { id: "tasaMensual", label: "Mensual" },
+] as const;
+
+const CUOTAS = [
+  { id: "cuotasPorDefecto", label: "Por defecto" },
+  { id: "maxCuotas", label: "Máximo" },
+] as const;
+
+type Captura = Record<(typeof TASAS)[number]["id"], string> & Record<(typeof CUOTAS)[number]["id"], number>;
+
+/** Una tasa de 0 es válida; una vacía no, para no guardarla como 0 sin querer. */
+function erroresConfig(c: Captura) {
+  return soloErrores({
+    ...Object.fromEntries(TASAS.map(({ id }) => [id, c[id] === "" && "Falta"])),
+    ...Object.fromEntries(CUOTAS.map(({ id }) => [id, errorEntero(c[id], 1, MAXIMO_CUOTAS)])),
+  });
+}
 
 export function ConfigForm({
   inicial,
@@ -26,11 +54,12 @@ export function ConfigForm({
     tasaSemanal: String(inicial.tasaSemanal),
     tasaQuincenal: String(inicial.tasaQuincenal),
     tasaMensual: String(inicial.tasaMensual),
-    cuotasPorDefecto: String(inicial.cuotasPorDefecto),
-    maxCuotas: String(inicial.maxCuotas),
+    cuotasPorDefecto: inicial.cuotasPorDefecto,
+    maxCuotas: inicial.maxCuotas,
     modoFechasQuincenal: inicial.modoFechasQuincenal as ModoQuincenal,
     diaCobroSemanal: String(inicial.diaCobroSemanal),
   });
+  const { errores, mostrar, limpiar } = useErrores();
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -45,6 +74,7 @@ export function ConfigForm({
     setError(null);
     setOk(false);
     if (modoLocalActivo()) return setError("Enciende la sincronización para hacer este cambio.");
+    if (mostrar(erroresConfig(c))) return;
     setGuardando(true);
     const res = await fetch("/api/configuracion", {
       method: "PUT",
@@ -54,11 +84,11 @@ export function ConfigForm({
         nombreApp: inicial.nombreApp,
         colorPrimario: inicial.colorPrimario,
         logoUrl: inicial.logoUrl,
-        tasaSemanal: parseFloat(c.tasaSemanal) || 0,
-        tasaQuincenal: parseFloat(c.tasaQuincenal) || 0,
-        tasaMensual: parseFloat(c.tasaMensual) || 0,
-        cuotasPorDefecto: parseInt(c.cuotasPorDefecto) || 1,
-        maxCuotas: parseInt(c.maxCuotas) || 1,
+        tasaSemanal: Number(c.tasaSemanal),
+        tasaQuincenal: Number(c.tasaQuincenal),
+        tasaMensual: Number(c.tasaMensual),
+        cuotasPorDefecto: c.cuotasPorDefecto,
+        maxCuotas: c.maxCuotas,
         modoFechasQuincenal: c.modoFechasQuincenal,
         diaCobroSemanal: parseInt(c.diaCobroSemanal),
       }),
@@ -70,6 +100,7 @@ export function ConfigForm({
       return;
     }
     if (claims.ready && claims.ownerId) await syncConfiguracion(claims.ownerId);
+    await soltarGuardia();
     setOk(true);
     router.refresh();
   }
@@ -77,114 +108,48 @@ export function ConfigForm({
   const disabled = soloLectura || guardando;
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <Card>
-        <CardContent className="space-y-4 p-4">
-          <div>
-            <Label className="mb-2 block">Tasas de interés</Label>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="tasaSemanal" className="text-xs font-normal text-muted-foreground">
-                  Semanal
-                </Label>
-                <Input
-                  id="tasaSemanal"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0"
-                  value={c.tasaSemanal}
-                  onChange={(e) => set("tasaSemanal", e.target.value)}
-                  disabled={disabled}
-                  className="px-2 text-center"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="tasaQuincenal" className="text-xs font-normal text-muted-foreground">
-                  Quincenal
-                </Label>
-                <Input
-                  id="tasaQuincenal"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0"
-                  value={c.tasaQuincenal}
-                  onChange={(e) => set("tasaQuincenal", e.target.value)}
-                  disabled={disabled}
-                  className="px-2 text-center"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="tasaMensual" className="text-xs font-normal text-muted-foreground">
-                  Mensual
-                </Label>
-                <Input
-                  id="tasaMensual"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0"
-                  value={c.tasaMensual}
-                  onChange={(e) => set("tasaMensual", e.target.value)}
-                  disabled={disabled}
-                  className="px-2 text-center"
-                />
-              </div>
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Interés por cada $1,000 prestados, calculado para un plazo de{" "}
-              <strong>{c.cuotasPorDefecto || inicial.cuotasPorDefecto} pagos</strong>.
-              Si al crear una contrata se pactan más o menos cuotas, el interés
-              total sube o baja en la misma proporción (p. ej. el doble de
-              plazo paga el doble de interés) — no se reparte el mismo
-              interés entre más pagos.
-            </p>
-          </div>
+    <Formulario onSubmit={onSubmit} onCampo={limpiar}>
+      <Seccion titulo="Tasas: interés por cada $1,000">
+        <div className="grid grid-cols-3 gap-2">
+          {TASAS.map(({ id, label }) => (
+            <Campo key={id} id={id} label={label} error={errores[id]}>
+              <CampoMonto id={id} value={c[id]} onChange={(v) => set(id, v)} disabled={disabled} className="pr-2" />
+            </Campo>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Calculado para un plazo de <strong>{c.cuotasPorDefecto || inicial.cuotasPorDefecto} pagos</strong>. Si una
+          contrata lleva más o menos cuotas, el interés total sube o baja en la misma proporción: el doble de plazo
+          paga el doble de interés.
+        </p>
+      </Seccion>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="cuotasPorDefecto" className="text-xs font-normal text-muted-foreground">
-                Cuotas por defecto
-              </Label>
-              <Input
-                id="cuotasPorDefecto"
-                type="number"
-                inputMode="numeric"
-                min="1"
-                max="52"
-                value={c.cuotasPorDefecto}
-                onChange={(e) => set("cuotasPorDefecto", e.target.value)}
+      <Seccion titulo="Cuotas">
+        <div className="grid grid-cols-2 gap-3">
+          {CUOTAS.map(({ id, label }) => (
+            <Campo key={id} id={id} label={label} error={errores[id]}>
+              <CampoCantidad
+                id={id}
+                min={1}
+                max={MAXIMO_CUOTAS}
+                value={c[id]}
+                onChange={(n) => {
+                  limpiar(id);
+                  set(id, n);
+                }}
                 disabled={disabled}
-                className="text-center"
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="maxCuotas" className="text-xs font-normal text-muted-foreground">
-                Máximo de cuotas
-              </Label>
-              <Input
-                id="maxCuotas"
-                type="number"
-                inputMode="numeric"
-                min="1"
-                max="52"
-                value={c.maxCuotas}
-                onChange={(e) => set("maxCuotas", e.target.value)}
-                disabled={disabled}
-                className="text-center"
-              />
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            «Cuotas por defecto» también es el plazo de referencia de las
-            tasas de interés de arriba.
-          </p>
+            </Campo>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          «Por defecto» también es el plazo de referencia de las tasas.
+        </p>
+      </Seccion>
 
+      <Seccion titulo="Días de cobro">
           <div className="space-y-1.5">
-            <Label htmlFor="modo" className="text-xs font-normal text-muted-foreground">
-              Modo fechas quincenales
-            </Label>
+            <Label htmlFor="modo">Modo fechas quincenales</Label>
             <Select
               id="modo"
               value={c.modoFechasQuincenal}
@@ -200,9 +165,7 @@ export function ConfigForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="diaCobroSemanal" className="text-xs font-normal text-muted-foreground">
-              Día de cobro semanal
-            </Label>
+            <Label htmlFor="diaCobroSemanal">Día de cobro semanal</Label>
             <Select
               id="diaCobroSemanal"
               value={c.diaCobroSemanal}
@@ -222,17 +185,16 @@ export function ConfigForm({
               cuotas caigan en este día.
             </p>
           </div>
-        </CardContent>
-      </Card>
+      </Seccion>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {ok && <p className="text-sm text-pagado">Configuración guardada.</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {ok && <p role="status" className="text-sm text-pagado">Configuración guardada.</p>}
 
       {!soloLectura && (
-        <Button type="submit" className="w-full" disabled={guardando}>
+        <Button type="submit" size="lg" className="w-full" disabled={guardando}>
           {guardando ? "Guardando…" : "Guardar configuración"}
         </Button>
       )}
-    </form>
+    </Formulario>
   );
 }

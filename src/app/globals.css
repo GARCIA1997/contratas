@@ -122,7 +122,10 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* La primera capa deja liso el borde de arriba: la franja de la hora es
+       de un solo color y el resplandor azul marcaba el corte. */
     background-image:
+      linear-gradient(hsl(var(--background)), hsl(var(--background) / 0) 7rem),
       radial-gradient(ellipse 60% 40% at 15% -5%, hsl(var(--primary) / 0.16), transparent),
       radial-gradient(ellipse 55% 35% at 100% 15%, hsl(var(--primary) / 0.1), transparent);
     background-attachment: fixed;
@@ -157,6 +160,8 @@
      capas de vidrio en teléfonos modestos. */
   .nav-fondo {
     background-color: hsl(var(--background) / 0.86);
+    /* Sólido arriba, para que se una con la franja de la hora. */
+    background-image: linear-gradient(hsl(var(--background)), hsl(var(--background) / 0));
     -webkit-backdrop-filter: saturate(180%) blur(20px);
     backdrop-filter: saturate(180%) blur(20px);
     border-bottom: 1px solid hsl(var(--border) / 0.6);

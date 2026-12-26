@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { coincideBusqueda } from "@/lib/texto";
+import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check } from "lucide-react";
 import type { TipoCitaContrata } from "@/lib/citas";
+import { BarraGuardar } from "@/components/formularios/barra-guardar";
+import { Campo } from "@/components/formularios/campo";
+import { CampoMonto } from "@/components/formularios/campo-monto";
+import { Formulario, Seccion } from "@/components/formularios/formulario";
+import { ClienteFijo, SelectorCliente, type ClienteOpcion } from "@/components/formularios/selector-cliente";
+import { Opciones, OPCIONES_PERIODO } from "@/components/formularios/opciones";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FechaInput } from "@/components/ui/fecha-input";
@@ -17,10 +21,11 @@ import { syncCitas } from "@/lib/offline/sync";
 import { guardarOperacion } from "@/lib/offline/guardar";
 import { mensajeDeError } from "@/lib/offline/conexion";
 import { useIdempotencia } from "@/lib/offline/use-idempotencia";
+import { hoyISO } from "@/lib/hoy";
 import { rutas } from "@/lib/rutas";
+import { useErrores } from "@/lib/use-errores";
+import { errorMonto, soloErrores } from "@/lib/validar-captura";
 import { useCerrarHacia, useVolver } from "@/lib/use-navegacion";
-
-export type ClienteOpcion = { id: string; nombre: string };
 
 export type CitaInicial = {
   id: string;
@@ -34,18 +39,16 @@ export type CitaInicial = {
   notas: string | null;
 };
 
-const TIPO_LABEL: Record<TipoCitaContrata, string> = {
-  NUEVA: "Nueva",
-  RENOVACION: "Renovación",
-  UNIFICACION: "Unificación",
-  SIN_DEFINIR: "Sin definir",
-};
+const SIN_DEFINIR = { value: "SIN_DEFINIR", label: "Sin definir" } as const;
 
-const PERIODICIDAD_LABEL = {
-  SEMANAL: "Semanal",
-  QUINCENAL: "Quincenal",
-  MENSUAL: "Mensual",
-} as const;
+const OPCIONES_TIPO = [
+  { value: "NUEVA", label: "Nueva" },
+  { value: "RENOVACION", label: "Renovación" },
+  { value: "UNIFICACION", label: "Unificación" },
+  SIN_DEFINIR,
+] as const;
+
+const OPCIONES_PERIODICIDAD = [...OPCIONES_PERIODO, SIN_DEFINIR] as const;
 
 export function AgendarForm({
   clientes,
@@ -74,7 +77,6 @@ export function AgendarForm({
         ? clientes.find((c) => c.id === inicial?.clienteId)?.nombre ?? ""
         : "")
   );
-  const [sugerenciasAbiertas, setSugerenciasAbiertas] = useState(false);
   const [tipo, setTipo] = useState<TipoCitaContrata>(
     inicial?.tipo ?? "SIN_DEFINIR"
   );
@@ -91,17 +93,13 @@ export function AgendarForm({
     inicial ? String(inicial.montoEstimado) : ""
   );
   const [fechaEntrega, setFechaEntrega] = useState(
-    inicial?.fechaEntrega ?? new Date().toISOString().slice(0, 10)
+    inicial?.fechaEntrega ?? hoyISO()
   );
   const [notas, setNotas] = useState(inicial?.notas ?? "");
+  const { errores, mostrar, limpiar } = useErrores();
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [guardada, setGuardada] = useState(false);
-
-  const sugerencias = useMemo(() => {
-    if (!clienteQuery.trim()) return clientes.slice(0, 6);
-    return clientes.filter((c) => coincideBusqueda(c.nombre, clienteQuery)).slice(0, 6);
-  }, [clientes, clienteQuery]);
 
   const contratasActivas = useLiveQuery(
     () =>
@@ -160,17 +158,21 @@ export function AgendarForm({
   function elegirCliente(c: ClienteOpcion) {
     setClienteId(c.id);
     setClienteQuery(c.nombre);
-    setSugerenciasAbiertas(false);
+    limpiar("cliente");
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
-    const montoNum = parseFloat(montoEstimado);
-    if (!montoNum || montoNum <= 0) return setError("Monto inválido");
-    if (!clienteFijo && !clienteId) return setError("Elige un cliente de la lista");
-    if (!fechaEntrega) return setError("Elige la fecha de entrega");
+    const hayErrores = mostrar(
+      soloErrores({
+        cliente: !clienteId && "Elige un cliente de la lista",
+        monto: errorMonto(montoEstimado),
+        fecha: !fechaEntrega && "Elige la fecha",
+      })
+    );
+    if (hayErrores) return;
 
     const input = {
       clienteId,
@@ -179,7 +181,7 @@ export function AgendarForm({
         tipo === "UNIFICACION" ? Array.from(contratasUnificarIds) : [],
       tipo,
       periodicidad,
-      montoEstimado: montoNum,
+      montoEstimado: Number(montoEstimado),
       fechaEntrega,
       notas: notas.trim() || null,
     };
@@ -230,111 +232,61 @@ export function AgendarForm({
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label>Cliente</Label>
+      <Formulario onSubmit={onSubmit} onCampo={limpiar}>
+        <Seccion titulo="Cliente">
           {clienteFijo ? (
-            <div className="flex h-11 items-center gap-2 rounded-2xl border border-input bg-secondary/50 px-4">
-              <Check className="size-4 text-primary" />
-              <span className="text-sm font-medium">
-                {clientePreseleccionado!.nombre}
-              </span>
-            </div>
+            <ClienteFijo nombre={clientePreseleccionado!.nombre} />
           ) : (
-            <div className="relative">
-              <Input
-                value={clienteQuery}
-                onChange={(e) => {
-                  setClienteQuery(e.target.value);
+            <Campo id="cliente" label="¿Con quién es la cita?" error={errores.cliente}>
+              <SelectorCliente
+                id="cliente"
+                clientes={clientes}
+                clienteId={clienteId}
+                query={clienteQuery}
+                onQuery={(texto) => {
+                  setClienteQuery(texto);
                   setClienteId("");
-                  setSugerenciasAbiertas(true);
                 }}
-                onFocus={() => setSugerenciasAbiertas(true)}
-                onBlur={() => setTimeout(() => setSugerenciasAbiertas(false), 120)}
-                placeholder="Escribe para buscar…"
-                autoComplete="off"
+                onElegir={elegirCliente}
               />
-              {sugerenciasAbiertas && sugerencias.length > 0 && (
-                <ul className="glass absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-2xl p-1 shadow-lg">
-                  {sugerencias.map((c) => (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => elegirCliente(c)}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-accent ${
-                          clienteId === c.id ? "bg-accent" : ""
-                        }`}
-                      >
-                        {c.nombre}
-                        {clienteId === c.id && <Check className="size-4 text-primary" />}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {sugerenciasAbiertas && clienteQuery.trim() && sugerencias.length === 0 && (
-                <div className="glass absolute z-10 mt-1 w-full rounded-2xl p-3 text-sm text-muted-foreground shadow-lg">
-                  Sin coincidencias.
-                </div>
-              )}
-            </div>
+            </Campo>
           )}
-        </div>
+        </Seccion>
 
+        <Seccion titulo="Entrega">
+          <Campo id="monto" label="Monto estimado" error={errores.monto}>
+            <CampoMonto id="monto" grande placeholder="0" value={montoEstimado} onChange={setMontoEstimado} />
+          </Campo>
+          <Campo id="fecha" label="Fecha de entrega" error={errores.fecha}>
+            <FechaInput
+              id="fecha"
+              value={fechaEntrega}
+              onChange={(f) => {
+                limpiar("fecha");
+                setFechaEntrega(f);
+              }}
+            />
+          </Campo>
+        </Seccion>
+
+        <Seccion titulo="Qué se va a entregar">
         <div className="space-y-2">
           <Label>Tipo</Label>
-          <div className="grid grid-cols-2 gap-2">
-            {(["NUEVA", "RENOVACION", "UNIFICACION", "SIN_DEFINIR"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTipo(t)}
-                className={`h-10 rounded-full border text-sm font-medium transition-colors ${
-                  tipo === t
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-input bg-background"
-                }`}
-              >
-                {TIPO_LABEL[t]}
-              </button>
-            ))}
-          </div>
+          <Opciones etiqueta="Tipo de entrega" value={tipo} onChange={setTipo} opciones={OPCIONES_TIPO} className="grid-cols-2" />
         </div>
 
         <div className="space-y-2">
           <Label>¿Cada cuánto pagará?</Label>
           {/* Opcional a propósito: al agendar muchas veces todavía no se
               sabe, y la periodicidad real se fija al crear la contrata.
-              Sirve para agrupar la lista de "por entregar" en Ruta. Se
-              vuelve a tocar el botón activo para dejarlo sin definir. */}
-          <div className="grid grid-cols-4 gap-2">
-            {(["SEMANAL", "QUINCENAL", "MENSUAL"] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPeriodicidad(periodicidad === p ? null : p)}
-                className={`h-10 rounded-full border text-sm font-medium transition-colors ${
-                  periodicidad === p
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-input bg-background"
-                }`}
-              >
-                {PERIODICIDAD_LABEL[p]}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setPeriodicidad(null)}
-              className={`h-10 rounded-full border text-sm font-medium transition-colors ${
-                periodicidad === null
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-input bg-background"
-              }`}
-            >
-              Sin definir
-            </button>
-          </div>
+              Sirve para agrupar la lista de "por entregar" en Ruta. */}
+          <Opciones
+            etiqueta="Cada cuánto pagará"
+            value={periodicidad ?? "SIN_DEFINIR"}
+            onChange={(v) => setPeriodicidad(v === "SIN_DEFINIR" ? null : v)}
+            opciones={OPCIONES_PERIODICIDAD}
+            className="grid-cols-2"
+          />
         </div>
 
         {(tipo === "RENOVACION" || tipo === "SIN_DEFINIR") &&
@@ -435,43 +387,20 @@ export function AgendarForm({
             </p>
           )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="monto">Monto estimado</Label>
-            <Input
-              id="monto"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={montoEstimado}
-              onChange={(e) => setMontoEstimado(e.target.value)}
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="fecha">Fecha de entrega</Label>
-            <FechaInput
-              id="fecha" value={fechaEntrega} onChange={setFechaEntrega} />
-          </div>
-        </div>
+        </Seccion>
 
-        <div className="space-y-2">
-          <Label htmlFor="notas">Notas</Label>
-          <Input
-            id="notas"
-            value={notas}
-            onChange={(e) => setNotas(e.target.value)}
-            placeholder="Opcional"
-          />
-        </div>
+        <Seccion titulo="Extra">
+          <Campo id="notas" label="Notas">
+            <Input id="notas" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Opcional" />
+          </Campo>
+        </Seccion>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
-
-        <Button type="submit" className="w-full" disabled={guardando}>
-          {guardando ? "Guardando…" : reagendando ? "Guardar cambios" : "Agendar cita"}
-        </Button>
-      </form>
+        <BarraGuardar
+          texto={reagendando ? "Guardar cambios" : "Agendar cita"}
+          guardando={guardando}
+          error={error}
+        />
+      </Formulario>
     </div>
   );
 }

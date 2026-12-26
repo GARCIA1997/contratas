@@ -8,24 +8,19 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Calculator } from "lucide-react";
 import type { TipoContrata } from "@prisma/client";
+import { Campo } from "@/components/formularios/campo";
+import { CampoCantidad } from "@/components/formularios/campo-cantidad";
+import { CampoMonto } from "@/components/formularios/campo-monto";
+import { Seccion } from "@/components/formularios/formulario";
+import { Opciones, OPCIONES_PERIODO } from "@/components/formularios/opciones";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { FechaInput } from "@/components/ui/fecha-input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatMoneda, cn } from "@/lib/utils";
+import { useErrores } from "@/lib/use-errores";
+import { formatMoneda } from "@/lib/utils";
+import { errorEntero, errorMonto, soloErrores } from "@/lib/validar-captura";
 import { anclarFechaCliente } from "@/lib/fechas";
-
-const TIPOS: { key: TipoContrata; label: string }[] = [
-  { key: "SEMANAL", label: "Semanal" },
-  { key: "QUINCENAL", label: "Quincenal" },
-  { key: "MENSUAL", label: "Mensual" },
-];
-
-function hoyISO() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+import { hoyISO } from "@/lib/hoy";
 
 export function CalculadoraPrestamo({
   cuotasPorDefecto,
@@ -44,24 +39,21 @@ export function CalculadoraPrestamo({
   const [fechas, setFechas] = useState<string[]>([]);
   const [montoCalculado, setMontoCalculado] = useState(0);
   const [cargando, setCargando] = useState(false);
+  const { errores, mostrar, limpiar } = useErrores();
   const [error, setError] = useState<string | null>(null);
 
   // Solo calcula cuando se toca el botón — con todos los factores tomados
   // en ese momento. Nada de recalcular sobre la marcha mientras se escribe.
   async function calcular() {
-    const montoNum = parseFloat(monto);
-    if (!montoNum || montoNum <= 0) {
-      setError("Ingresa un monto válido");
-      return;
-    }
-    if (!fechaInicio) {
-      setError("Elige una fecha de inicio");
-      return;
-    }
-    if (!numCuotas || numCuotas < 1) {
-      setError("El número de cuotas debe ser al menos 1");
-      return;
-    }
+    const hayErrores = mostrar(
+      soloErrores({
+        "calc-monto": errorMonto(monto),
+        "calc-cuotas": errorEntero(numCuotas, 1, maxCuotas),
+        "calc-fecha": !fechaInicio && "Elige la fecha",
+      })
+    );
+    if (hayErrores) return;
+    const montoNum = Number(monto);
 
     setCargando(true);
     setError(null);
@@ -86,71 +78,48 @@ export function CalculadoraPrestamo({
     }
   }
 
-  const totalAPagar = abonoSugerido ? abonoSugerido * numCuotas : 0;
+  const totalAPagar = abonoSugerido ? abonoSugerido * fechas.length : 0;
   const interesTotal = abonoSugerido ? totalAPagar - montoCalculado : 0;
   const ultimaFecha = fechas.length > 0 ? fechas[fechas.length - 1] : null;
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-1 rounded-full bg-muted p-1">
-        {TIPOS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTipo(t.key)}
-            className={cn(
-              "flex-1 rounded-full py-1.5 text-center text-xs font-medium transition-colors sm:text-sm",
-              tipo === t.key
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
       <form
+        noValidate
+        className="space-y-4"
+        onChange={(e) => {
+          if (e.target instanceof HTMLElement) limpiar(e.target.id);
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           void calcular();
         }}
       >
-        <Card>
-          <CardContent className="space-y-3 p-4">
-            <div>
-              <Label htmlFor="calc-monto">Monto a prestar</Label>
-              <Input
-                id="calc-monto"
-                type="number"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={monto}
-                onChange={(e) => setMonto(e.target.value)}
+        <Seccion titulo="Préstamo">
+          <Campo id="calc-monto" label="Monto a prestar" error={errores["calc-monto"]}>
+            <CampoMonto id="calc-monto" grande placeholder="0" value={monto} onChange={setMonto} />
+          </Campo>
+          <Opciones etiqueta="Cada cuánto paga" value={tipo} onChange={setTipo} opciones={OPCIONES_PERIODO} className="grid-cols-3" />
+          <div className="grid grid-cols-2 gap-3">
+            <Campo id="calc-cuotas" label="Cuotas" error={errores["calc-cuotas"]}>
+              <CampoCantidad
+                id="calc-cuotas"
+                min={1}
+                max={maxCuotas}
+                value={numCuotas}
+                onChange={(n) => {
+                  limpiar("calc-cuotas");
+                  setNumCuotas(n);
+                }}
               />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="calc-cuotas"># de cuotas</Label>
-                <Input
-                  id="calc-cuotas"
-                  type="number"
-                  min={1}
-                  max={maxCuotas}
-                  value={numCuotas}
-                  onChange={(e) => setNumCuotas(parseInt(e.target.value, 10) || 1)}
-                />
-              </div>
-              <div>
-                <Label htmlFor="calc-fecha">Fecha de inicio</Label>
-                <FechaInput
-                  id="calc-fecha" value={fechaInicio} onChange={setFechaInicio} />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </Campo>
+            <Campo id="calc-fecha" label="Primer pago" error={errores["calc-fecha"]}>
+              <FechaInput id="calc-fecha" value={fechaInicio} onChange={setFechaInicio} />
+            </Campo>
+          </div>
+        </Seccion>
 
-        <Button type="submit" className="mt-3 w-full" disabled={cargando}>
+        <Button type="submit" size="lg" className="w-full" disabled={cargando}>
           <Calculator className="size-4" />
           {cargando ? "Calculando…" : "Calcular"}
         </Button>

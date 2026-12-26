@@ -3,15 +3,19 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EnlaceCierre } from "@/components/enlace-cierre";
+import { BarraGuardar } from "@/components/formularios/barra-guardar";
+import { Campo } from "@/components/formularios/campo";
+import { Formulario, Seccion } from "@/components/formularios/formulario";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
 import { syncAll } from "@/lib/offline/sync";
 import { guardarOperacion } from "@/lib/offline/guardar";
 import { mensajeDeError } from "@/lib/offline/conexion";
 import { useIdempotencia } from "@/lib/offline/use-idempotencia";
 import { rutas } from "@/lib/rutas";
+import { useErrores } from "@/lib/use-errores";
+import { soloErrores } from "@/lib/validar-captura";
 import { useCerrarHacia } from "@/lib/use-navegacion";
 import { verificarClienteNuevo, type Verificacion } from "@/lib/offline/verificar-cliente";
 import { AvisoClienteExistente } from "@/components/clientes/aviso-cliente-existente";
@@ -40,6 +44,7 @@ export function ClienteForm({ inicial }: { inicial?: ClienteInicial }) {
   const [direccion, setDireccion] = useState(inicial?.direccion ?? "");
   const [referencia, setReferencia] = useState(inicial?.referencia ?? "");
   const [notas, setNotas] = useState(inicial?.notas ?? "");
+  const { errores, mostrar, limpiar } = useErrores();
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<Exclude<Verificacion, { tipo: "nuevo" }> | null>(null);
@@ -52,7 +57,7 @@ export function ClienteForm({ inicial }: { inicial?: ClienteInicial }) {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!nombre.trim()) return setError("El nombre es obligatorio");
+    if (mostrar(soloErrores({ nombre: !nombre.trim() && "Escribe el nombre" }))) return;
     await guardar(false);
   }
 
@@ -106,7 +111,7 @@ export function ClienteForm({ inicial }: { inicial?: ClienteInicial }) {
         setCreado({ id, nombre: datos.nombre, telefono: datos.telefono });
         return;
       }
-      cerrarHacia(rutas.cliente(id));
+      await cerrarHacia(rutas.cliente(id));
       if (r.enServidor) router.refresh();
     } catch (e) {
       setError(mensajeDeError(e));
@@ -139,54 +144,28 @@ export function ClienteForm({ inicial }: { inicial?: ClienteInicial }) {
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="nombre">Nombre</Label>
-          <Input
-            id="nombre"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="telefono">Teléfono</Label>
-          <Input
-            id="telefono"
-            type="tel"
-            value={telefono}
-            onChange={(e) => setTelefono(e.target.value)}
-            placeholder="Para enviar recibos por WhatsApp"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="direccion">Dirección</Label>
-          <Input
-            id="direccion"
-            value={direccion}
-            onChange={(e) => setDireccion(e.target.value)}
-            placeholder="Opcional"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="referencia">Referencia / aval</Label>
-          <Input
-            id="referencia"
-            value={referencia}
-            onChange={(e) => setReferencia(e.target.value)}
-            placeholder="Nombre y teléfono de referencia (opcional)"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="notas">Notas</Label>
-          <Input
-            id="notas"
-            value={notas}
-            onChange={(e) => setNotas(e.target.value)}
-            placeholder="Opcional"
-          />
-        </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+      <Formulario onSubmit={onSubmit} onCampo={limpiar}>
+        <Seccion titulo="Contacto">
+          <Campo id="nombre" label="Nombre" error={errores.nombre}>
+            <Input id="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre y apellido" />
+          </Campo>
+          <Campo id="telefono" label="Teléfono">
+            <Input id="telefono" type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Para enviar recibos por WhatsApp" />
+          </Campo>
+        </Seccion>
+
+        <Seccion titulo="Ubicación y referencia">
+          <Campo id="direccion" label="Dirección">
+            <Input id="direccion" value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder="Opcional" />
+          </Campo>
+          <Campo id="referencia" label="Referencia o aval">
+            <Input id="referencia" value={referencia} onChange={(e) => setReferencia(e.target.value)} placeholder="Nombre y teléfono (opcional)" />
+          </Campo>
+          <Campo id="notas" label="Notas">
+            <Input id="notas" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Opcional" />
+          </Campo>
+        </Seccion>
+
         {aviso && claims.ready && claims.ownerId && (
           <AvisoClienteExistente
             ownerId={claims.ownerId}
@@ -195,10 +174,13 @@ export function ClienteForm({ inicial }: { inicial?: ClienteInicial }) {
             onCancelar={() => setAviso(null)}
           />
         )}
-        <Button type="submit" className="w-full" disabled={guardando || !!aviso}>
-          {guardando ? "Guardando…" : editando ? "Guardar cambios" : "Crear cliente"}
-        </Button>
-      </form>
+        <BarraGuardar
+          texto={editando ? "Guardar cambios" : "Crear cliente"}
+          guardando={guardando}
+          disabled={!!aviso}
+          error={error}
+        />
+      </Formulario>
     </div>
   );
 }
