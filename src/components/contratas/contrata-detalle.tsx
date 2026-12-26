@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import type { TipoContrata } from "@prisma/client";
+import { FilaRegistro } from "@/components/fila-registro";
 import { CLASE_BOTON_BARRA, NavAcciones } from "@/components/nav-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -324,24 +325,6 @@ export function ContrataDetalle({
           <FileText />
           <span className="sr-only">Recibo</span>
         </Link>
-        {esAdmin && (
-          <>
-            <Link href={rutas.contrataEditar(contrata.id)} title="Editar" className={CLASE_BOTON_BARRA}>
-              <Pencil />
-              <span className="sr-only">Editar contrata</span>
-            </Link>
-            <button
-              type="button"
-              onClick={eliminar}
-              disabled={borrando}
-              title="Eliminar"
-              className={cn(CLASE_BOTON_BARRA, "text-destructive hover:text-destructive")}
-            >
-              <Trash2 />
-              <span className="sr-only">Eliminar contrata</span>
-            </button>
-          </>
-        )}
       </NavAcciones>
 
       <div>
@@ -354,18 +337,41 @@ export function ContrataDetalle({
           </Link>
           <EstadoBadge estado={estado} />
         </div>
-        {contrata.beneficiarioNombre && (
-          <p className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-            <Users className="size-3" /> A nombre de {contrata.beneficiarioNombre}
+        <FilaRegistro
+          acciones={
+            esAdmin && (
+              <>
+                <Link href={rutas.contrataEditar(contrata.id)} title="Editar" className={CLASE_BOTON_BARRA}>
+                  <Pencil />
+                  <span className="sr-only">Editar contrata</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={eliminar}
+                  disabled={borrando}
+                  title="Eliminar"
+                  className={cn(CLASE_BOTON_BARRA, "text-destructive hover:text-destructive")}
+                >
+                  <Trash2 />
+                  <span className="sr-only">Eliminar contrata</span>
+                </button>
+              </>
+            )
+          }
+        >
+          {contrata.beneficiarioNombre && (
+            <p className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+              <Users className="size-3" /> A nombre de {contrata.beneficiarioNombre}
+            </p>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {TIPO_LABEL[contrata.tipo]} · inicio{" "}
+            {fecha(contrata.fechaInicio)}
           </p>
-        )}
-        <p className="text-sm text-muted-foreground">
-          {TIPO_LABEL[contrata.tipo]} · inicio{" "}
-          {fecha(contrata.fechaInicio)}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Contrata entregada el {fecha(contrata.creadoEn)}
-        </p>
+          <p className="text-xs text-muted-foreground">
+            Contrata entregada el {fecha(contrata.creadoEn)}
+          </p>
+        </FilaRegistro>
       </div>
 
       <Card>

@@ -16,7 +16,8 @@ const RanuraAcciones = createContext<HTMLElement | null>(null);
 export const CLASE_BOTON_BARRA =
   "grid h-11 w-9 shrink-0 place-items-center rounded-full text-foreground transition-colors hover:text-primary active:opacity-60 disabled:opacity-40 [&_svg]:size-5";
 
-const CAPSULA = "nav-vidrio flex items-center rounded-full px-1 empty:hidden";
+/** Cápsula de vidrio que agrupa botones de ícono. */
+export const CAPSULA = "nav-vidrio flex items-center rounded-full px-1 empty:hidden";
 
 // Al pasar de estos puntos el contenido ya corre bajo la barra (fondo) y el
 // título grande ya se ocultó (título compacto).

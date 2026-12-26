@@ -11,7 +11,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { getConfiguracion } from "@/lib/offline/repo";
 import { linkWhatsApp } from "@/lib/whatsapp";
 import { mensajeRecordatorioAbono } from "@/lib/mensajes-whatsapp";
-import { CLASE_BOTON_BARRA, NavAcciones } from "@/components/nav-bar";
+import { FilaRegistro } from "@/components/fila-registro";
+import { CLASE_BOTON_BARRA } from "@/components/nav-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -152,29 +153,33 @@ export function DeudorDetalle({
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      {esAdmin && (
-        <NavAcciones>
-          <Link href={rutas.deudorEditar(deudor.id)} title="Editar" className={CLASE_BOTON_BARRA}>
-            <Pencil />
-            <span className="sr-only">Editar deudor</span>
-          </Link>
-          <button
-            type="button"
-            onClick={eliminar}
-            title="Eliminar"
-            className={cn(CLASE_BOTON_BARRA, "text-destructive hover:text-destructive")}
-          >
-            <Trash2 />
-            <span className="sr-only">Eliminar deudor</span>
-          </button>
-        </NavAcciones>
-      )}
-
       <div>
         <h2 className="text-2xl font-bold tracking-tight">{deudor.nombre}</h2>
-        {deudor.notas && (
-          <p className="text-sm text-muted-foreground">{deudor.notas}</p>
-        )}
+        <FilaRegistro
+          acciones={
+            esAdmin && (
+              <>
+                <Link href={rutas.deudorEditar(deudor.id)} title="Editar" className={CLASE_BOTON_BARRA}>
+                  <Pencil />
+                  <span className="sr-only">Editar deudor</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={eliminar}
+                  title="Eliminar"
+                  className={cn(CLASE_BOTON_BARRA, "text-destructive hover:text-destructive")}
+                >
+                  <Trash2 />
+                  <span className="sr-only">Eliminar deudor</span>
+                </button>
+              </>
+            )
+          }
+        >
+          {deudor.notas && (
+            <p className="text-sm text-muted-foreground">{deudor.notas}</p>
+          )}
+        </FilaRegistro>
       </div>
 
       <Card>
