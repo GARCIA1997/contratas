@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { actualizarPila, pantallaDe } from "@/lib/navegacion";
+import { NAV_APP, actualizarPila, type Navegador } from "@/lib/navegacion";
 
 /**
  * Pila en sessionStorage: al recargar, el navegador conserva su historial y
@@ -34,19 +34,20 @@ function guardarPila(nueva: string[]) {
 }
 
 /** Mantiene la pila al día. Se monta una sola vez, en la barra de navegación. */
-export function useRegistrarNavegacion() {
+export function useRegistrarNavegacion(nav: Navegador = NAV_APP) {
   const pathname = usePathname();
   const query = useSearchParams().toString();
 
   useEffect(() => {
-    const url = query ? `${pathname}?${query}` : pathname;
-    guardarPila(actualizarPila(leerPila(), url, siguienteReemplaza));
+    const q = new URLSearchParams(query);
+    const { esRaiz } = nav.pantalla(pathname, q);
+    guardarPila(actualizarPila(leerPila(), nav.clave(pathname, q), siguienteReemplaza, esRaiz));
     siguienteReemplaza = false;
-  }, [pathname, query]);
+  }, [nav, pathname, query]);
 }
 
 /** "Atrás": a la pantalla de origen, o a la pantalla padre si no hay. */
-export function useVolver() {
+export function useVolver(nav: Navegador = NAV_APP) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -57,8 +58,8 @@ export function useVolver() {
       return;
     }
     siguienteReemplaza = true;
-    router.replace(pantallaDe(pathname, new URLSearchParams(searchParams.toString())).padre);
-  }, [router, pathname, searchParams]);
+    router.replace(nav.pantalla(pathname, new URLSearchParams(searchParams.toString())).padre);
+  }, [nav, router, pathname, searchParams]);
 }
 
 /**

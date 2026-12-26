@@ -34,3 +34,95 @@
   background: #2e3544;
   border-radius: 9999px;
 }
+
+/* La barra de navegación y el tab bar son los de la app y toman sus colores
+ * de estas variables. El monitor siempre es oscuro, sin importar el tema. */
+#monitor {
+  --background: 220 47% 9%;
+  --foreground: 226 59% 91%;
+  --card: 220 30% 14%;
+  --border: 221 19% 28%;
+  --muted-foreground: 224 10% 66%;
+  --glass-bg: 25 32 46;
+  --glass-highlight-alpha: 0.08;
+}
+/* Aquí .flex lleva #monitor y le ganaría a la clase empty:hidden. */
+#monitor .nav-vidrio:empty {
+  display: none;
+}
+
+/* Tablas en celular: cada renglón es una tarjeta con "etiqueta: valor", en
+ * vez de una tabla que se arrastra de lado. La etiqueta sale de
+ * data-etiqueta; .fila-titulo encabeza la tarjeta y .fila-oculta se omite. */
+@media (max-width: 767px) {
+  #monitor .tabla-apilada {
+    display: block;
+    min-width: 0;
+  }
+  #monitor .tabla-apilada thead {
+    display: none;
+  }
+  #monitor .tabla-apilada tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  #monitor .tabla-apilada tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0.75rem;
+    border: 0;
+    border-radius: 0.75rem;
+  }
+  #monitor .tabla-apilada tr:not([class*="bg-error"]):not([class*="bg-tertiary"]) {
+    background: #19202e;
+  }
+  #monitor .tabla-apilada td {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    justify-items: start;
+    width: auto;
+    max-width: none;
+    padding: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #monitor .tabla-apilada td::before {
+    content: attr(data-etiqueta);
+    /* Ocupa la primera columna completa: si el valor trae varios elementos,
+     * se acomodan uno debajo de otro en la segunda. */
+    grid-row: 1 / span 6;
+    color: #8b90a0;
+    font: 500 11px/18px var(--font-inter), system-ui, sans-serif;
+  }
+  #monitor .tabla-apilada td.fila-titulo,
+  #monitor .tabla-apilada td.fila-acciones {
+    display: block;
+    justify-items: normal;
+  }
+  /* Sin este tope, un texto con "…" crecía hasta salirse de la tarjeta. */
+  #monitor .tabla-apilada td > * {
+    max-width: 100%;
+  }
+  #monitor .tabla-apilada td.fila-titulo {
+    order: -1;
+  }
+  #monitor .tabla-apilada td.fila-titulo::before,
+  #monitor .tabla-apilada td.fila-acciones::before {
+    content: none;
+  }
+  #monitor .tabla-apilada td.fila-oculta,
+  #monitor .tabla-apilada td:empty {
+    display: none;
+  }
+}
+
+/* Botones y campos con alto suficiente para el dedo. Fuera de esto quedan
+ * los interruptores, que se deformarían. */
+@media (max-width: 1023px) {
+  #monitor :is(main, [role="dialog"], [role="alertdialog"]) :is(button:not([role="switch"]), select:not([size]), input:not([type="checkbox"])) {
+    min-height: 2.5rem;
+  }
+}

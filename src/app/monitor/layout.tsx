@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 /**
  * Raíz del monitor de operaciones. Vive dentro del mismo proyecto que la app
- * pero es otra cosa: web de escritorio, sin PWA ni modo offline (el service
+ * pero es otra cosa: siempre en línea, sin PWA ni modo offline (el service
  * worker no lo cachea, ver src/sw.ts), con su propio diseño (Stitch).
  */
 export default function MonitorLayout({ children }: { children: React.ReactNode }) {

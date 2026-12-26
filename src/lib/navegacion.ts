@@ -16,6 +16,13 @@ export type Pantalla = {
   padre: string;
 };
 
+/** Reglas de navegación de una zona: la app (NAV_APP) o el monitor (NAV_MONITOR). */
+export type Navegador = {
+  pantalla: (pathname: string, query: URLSearchParams) => Pantalla;
+  /** Identidad de la pantalla en la pila de "atrás". */
+  clave: (pathname: string, query: URLSearchParams) => string;
+};
+
 type Detalle = { titulo: string; padre: (q: URLSearchParams) => string };
 
 const fijo = (ruta: string) => () => ruta;
@@ -83,13 +90,26 @@ export function pantallaDe(pathname: string, query: URLSearchParams): Pantalla {
   return { titulo: detalle.titulo, esRaiz: false, padre: detalle.padre(query) };
 }
 
+export const NAV_APP: Navegador = {
+  pantalla: pantallaDe,
+  clave: (pathname, query) => {
+    const q = query.toString();
+    return q ? `${pathname}?${q}` : pathname;
+  },
+};
+
 /**
  * Pila de pantallas visitadas desde la última raíz; la última es la actual.
  * `history.length` no sirve para esto: cuenta también el login y lo que
  * hubo antes de la app, y no distingue si "atrás" se queda adentro.
  */
-export function actualizarPila(pila: string[], url: string, reemplaza = false): string[] {
-  if (esPantallaRaiz(url.split("?")[0])) return [url];
+export function actualizarPila(
+  pila: string[],
+  url: string,
+  reemplaza = false,
+  esRaiz = esPantallaRaiz(url.split("?")[0])
+): string[] {
+  if (esRaiz) return [url];
   if (pila[pila.length - 1] === url) return pila;
   if (reemplaza) return [...pila.slice(0, -1), url];
   if (pila[pila.length - 2] === url) return pila.slice(0, -1);

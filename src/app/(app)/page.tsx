@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { NavAcciones } from "@/components/nav-bar";
+import { ActivarAvisos } from "@/components/pwa/activar-avisos";
 import { CampanaNotificaciones } from "@/components/notificaciones/campana";
 import { Saludo } from "@/components/saludo";
 import { CampanaFestivaCard } from "@/components/campanas/campana-festiva-card";
@@ -111,6 +112,8 @@ export default function DashboardPage() {
         <Saludo nombre={nombre} />
         <p className="text-sm text-muted-foreground">Resumen de tu cartera</p>
       </div>
+
+      <ActivarAvisos />
 
       {esAdmin && ownerId && <CampanaFestivaCard ownerId={ownerId} />}
 

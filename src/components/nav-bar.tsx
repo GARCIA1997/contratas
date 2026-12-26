@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { CalculadoraBasicaBoton } from "@/components/calculadora/calculadora-basica-boton";
 import { ControlSync } from "@/components/offline/control-sync";
-import { pantallaDe } from "@/lib/navegacion";
+import { pantallaDe, type Pantalla } from "@/lib/navegacion";
 import { useRegistrarNavegacion, useVolver } from "@/lib/use-navegacion";
 import { cn } from "@/lib/utils";
 
@@ -40,24 +40,66 @@ function usePasoScroll(limite: number): boolean {
 /**
  * Barra de navegación única de la app, con el contenido debajo.
  *
- * - Raíz: título grande que se compacta al hacer scroll, sin botón de atrás.
- * - Detalle: botón de atrás y título corto, siempre visibles.
- *
  * Las acciones propias de cada pantalla llegan con `NavAcciones`.
  */
 export function NavBar({ ownerId, children }: { ownerId: string; children: ReactNode }) {
   useRegistrarNavegacion();
-  const [ranura, setRanura] = useState<HTMLElement | null>(null);
+  const volver = useVolver();
   const pathname = usePathname();
   const pantalla = pantallaDe(pathname, new URLSearchParams(useSearchParams().toString()));
+
+  return (
+    <MarcoNavegacion
+      pantalla={pantalla}
+      onVolver={volver}
+      // Inicio saluda por nombre en su contenido: ese es su título grande.
+      tituloGrande={pantalla.esRaiz && pathname !== "/"}
+      ancho="max-w-lg md:max-w-3xl lg:max-w-5xl"
+      controles={
+        <>
+          <ControlSync ownerId={ownerId} soloIcono={!pantalla.esRaiz} />
+          <CalculadoraBasicaBoton />
+        </>
+      }
+    >
+      {children}
+    </MarcoNavegacion>
+  );
+}
+
+/**
+ * El dibujo de la barra, compartido por la app y el monitor.
+ *
+ * - Raíz: título grande que se compacta al hacer scroll, sin botón de atrás.
+ * - Detalle: botón de atrás y título corto, siempre visibles.
+ */
+export function MarcoNavegacion({
+  pantalla,
+  onVolver,
+  tituloGrande,
+  controles,
+  ancho,
+  className,
+  children,
+}: {
+  pantalla: Pantalla;
+  onVolver: () => void;
+  tituloGrande: boolean;
+  /** Botones fijos de la derecha, iguales en todas las pantallas. */
+  controles: ReactNode;
+  /** Ancho máximo, para que la barra quede alineada con el contenido. */
+  ancho: string;
+  /** Clases de la barra y del título grande (p. ej. ocultarlos en escritorio). */
+  className?: string;
+  children: ReactNode;
+}) {
+  const [ranura, setRanura] = useState<HTMLElement | null>(null);
   const conFondo = usePasoScroll(SCROLL_FONDO);
   const compacto = usePasoScroll(SCROLL_TITULO);
-  // Inicio saluda por nombre en su contenido: ese es su título grande.
-  const tituloGrande = pantalla.esRaiz && pathname !== "/";
 
   return (
     <RanuraAcciones.Provider value={ranura}>
-      <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
+      <header className={cn("sticky top-0 z-40 pt-[env(safe-area-inset-top)]", className)}>
         {/* El desenfoque va en una capa hermana: en el propio header haría
             que lo `fixed` de adentro se midiera contra la barra. */}
         <div
@@ -67,22 +109,19 @@ export function NavBar({ ownerId, children }: { ownerId: string; children: React
             conFondo ? "opacity-100" : "opacity-0"
           )}
         />
-        <div className="mx-auto flex h-14 max-w-lg items-center gap-1.5 px-3 md:max-w-3xl md:px-4 lg:max-w-5xl">
-          {!pantalla.esRaiz && <BotonAtras />}
+        <div className={cn("mx-auto flex h-14 items-center gap-1.5 px-3 md:px-4", ancho)}>
+          {!pantalla.esRaiz && <BotonAtras onClick={onVolver} />}
           <TituloBarra
             titulo={pantalla.titulo}
             esEncabezado={!pantalla.esRaiz}
             visible={!pantalla.esRaiz || compacto}
           />
           <div ref={setRanura} className={CAPSULA} />
-          <div className={CAPSULA}>
-            <ControlSync ownerId={ownerId} soloIcono={!pantalla.esRaiz} />
-            <CalculadoraBasicaBoton />
-          </div>
+          <div className={CAPSULA}>{controles}</div>
         </div>
       </header>
       {tituloGrande && (
-        <h1 className="mx-auto max-w-lg px-4 pt-1 text-3xl font-bold tracking-tight md:max-w-3xl lg:max-w-5xl">
+        <h1 className={cn("mx-auto px-4 pt-1 text-3xl font-bold tracking-tight", ancho, className)}>
           {pantalla.titulo}
         </h1>
       )}
@@ -91,12 +130,11 @@ export function NavBar({ ownerId, children }: { ownerId: string; children: React
   );
 }
 
-function BotonAtras() {
-  const volver = useVolver();
+function BotonAtras({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      onClick={volver}
+      onClick={onClick}
       aria-label="Atrás"
       className="nav-vidrio grid size-11 shrink-0 place-items-center rounded-full transition-transform active:scale-95"
     >

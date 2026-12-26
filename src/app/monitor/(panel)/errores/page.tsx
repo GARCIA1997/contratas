@@ -34,6 +34,8 @@ export default async function ErroresPage({ searchParams }: { searchParams: SP }
 
   return (
     <>
+      {/* En celular el detalle es su propia pantalla (con "atrás" en la barra). */}
+      <div className={cn(detalle && "hidden lg:block")}>
       <Encabezado titulo="Centro de errores" subtitulo={`Errores reportados por los teléfonos, el servidor y la cola · ${ETIQUETA_RANGO[rango]}`}>
         <Chips
           base={base}
@@ -48,9 +50,10 @@ export default async function ErroresPage({ searchParams }: { searchParams: SP }
           ]}
         />
       </Encabezado>
+      </div>
 
       <div className="grid grid-cols-1 items-start gap-space-lg xl:grid-cols-12">
-        <Tarjeta className={cn(detalle ? "xl:col-span-7" : "xl:col-span-12")}>
+        <Tarjeta className={cn(detalle ? "hidden lg:flex xl:col-span-7" : "xl:col-span-12")}>
           <div className="mb-space-md flex items-center justify-between">
             <h2 className="font-headline-sm text-headline-sm text-on-surface">Incidentes agrupados</h2>
             <span className="font-label-xs text-label-xs text-on-surface-variant">{filtrados.length} grupos</span>
@@ -59,7 +62,7 @@ export default async function ErroresPage({ searchParams }: { searchParams: SP }
             <Vacio texto="Sin errores con estos filtros 🎉" />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left">
+              <table className="tabla-apilada w-full text-left">
                 <thead>
                   <tr className="bg-surface-container-lowest font-label-xs text-label-xs uppercase tracking-wider text-outline">
                     <th className="rounded-l px-2.5 py-2">Mensaje</th>
@@ -75,20 +78,20 @@ export default async function ErroresPage({ searchParams }: { searchParams: SP }
                     const sel = detalle?.id === e.id;
                     return (
                       <tr key={e.id} className={cn("transition-colors hover:bg-surface-container/60", sel && "bg-surface-container")}>
-                        <td className="max-w-[360px] px-2.5 py-2.5">
+                        <td className="fila-titulo max-w-[360px] px-2.5 py-2.5">
                           <Link href={enlace(e.id)} className="block truncate font-code-sm text-code-sm text-on-surface hover:text-primary">
                             {e.mensaje}
                           </Link>
                           <div className="truncate font-label-xs text-label-xs text-on-surface-variant">{e.url ?? "—"}</div>
                         </td>
-                        <td className="px-2 py-2.5">
+                        <td data-etiqueta="Origen" className="px-2 py-2.5">
                           <span className={`inline-flex rounded px-1.5 py-0.5 font-label-xs text-label-xs ${o.clase}`}>{o.etiqueta}</span>
                         </td>
-                        <td className="px-2 py-2.5 text-right font-code-sm text-code-sm font-semibold text-error">{e.veces}x</td>
-                        <td className="max-w-[160px] truncate px-2 py-2.5 text-on-surface-variant" title={e.usuarios.join(", ")}>
+                        <td data-etiqueta="Veces" className="px-2 py-2.5 text-right font-code-sm text-code-sm font-semibold text-error">{e.veces}x</td>
+                        <td data-etiqueta="Afectados" className="max-w-[160px] truncate px-2 py-2.5 text-on-surface-variant" title={e.usuarios.join(", ")}>
                           {e.usuarios.length === 1 ? e.usuarios[0] : `${e.usuarios.length} usuarios`}
                         </td>
-                        <td className="px-2.5 py-2.5 font-code-sm text-code-sm text-on-surface-variant">{haceCuanto(e.ultimo)}</td>
+                        <td data-etiqueta="Último visto" className="px-2.5 py-2.5 font-code-sm text-code-sm text-on-surface-variant">{haceCuanto(e.ultimo)}</td>
                       </tr>
                     );
                   })}
@@ -109,7 +112,7 @@ export default async function ErroresPage({ searchParams }: { searchParams: SP }
               </div>
               <Link
                 href={enlace("").replace(/&?id=$/, "")}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface"
+                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface lg:flex"
                 aria-label="Cerrar detalle"
               >
                 <span className="material-symbols-outlined text-[18px]">close</span>

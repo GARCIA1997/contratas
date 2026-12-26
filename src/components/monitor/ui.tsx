@@ -4,16 +4,17 @@ import { cn } from "@/lib/utils";
 /** Piezas comunes de las pantallas del monitor (mismas clases que Stitch). */
 
 export function Tarjeta({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("flex flex-col rounded-xl bg-surface-container-low p-space-lg", className)}>{children}</div>;
+  return <div className={cn("flex flex-col rounded-xl bg-surface-container-low p-space-md sm:p-space-lg", className)}>{children}</div>;
 }
 
 export function Encabezado({ titulo, subtitulo, children }: { titulo: string; subtitulo?: string; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-col justify-between gap-space-sm rounded-xl bg-surface-container-low px-space-md py-space-sm lg:flex-row lg:items-center">
+    <div className="flex flex-col justify-between gap-space-sm lg:flex-row lg:items-center lg:rounded-xl lg:bg-surface-container-low lg:px-space-md lg:py-space-sm">
       <div className="flex items-center gap-space-md">
-        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-secondary" />
+        <span className="hidden h-2.5 w-2.5 animate-pulse rounded-full bg-secondary lg:block" />
         <div>
-          <span className="font-headline-sm text-headline-sm text-on-surface">{titulo}</span>
+          {/* En celular el título ya está en la barra de navegación. */}
+          <span className="hidden font-headline-sm text-headline-sm text-on-surface lg:inline">{titulo}</span>
           {subtitulo && <p className="font-body-sm text-body-sm text-on-surface-variant">{subtitulo}</p>}
         </div>
       </div>
@@ -37,7 +38,8 @@ export function Chips({
   extra?: Record<string, string | undefined>;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-space-xs">
+    // En celular, una sola fila que se desliza: envueltos ocupaban media pantalla.
+    <div className="-mx-margin flex items-center gap-space-xs overflow-x-auto px-margin [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
       {opciones.map((o) => {
         const p = new URLSearchParams();
         for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v);
@@ -47,8 +49,9 @@ export function Chips({
           <Link
             key={o.valor || "todos"}
             href={`${base}?${p.toString()}`}
+            replace
             className={cn(
-              "flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-label-sm text-label-sm transition-colors",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 font-label-sm text-label-sm transition-colors md:py-1",
               sel ? "bg-primary-container text-on-primary-container" : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
             )}
           >

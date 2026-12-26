@@ -12,6 +12,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfigForm } from "@/components/config/config-form";
+import { AccesoMonitor } from "@/components/config/acceso-monitor";
 import { CuentaPanel } from "@/components/config/cuenta-panel";
 import { InstallButton } from "@/components/pwa/install-button";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -121,6 +122,8 @@ export default function ConfigPage() {
         <h2 className="text-sm font-semibold text-muted-foreground">Cuenta</h2>
         <CuentaPanel />
       </div>
+
+      <AccesoMonitor />
     </div>
   );
 }
