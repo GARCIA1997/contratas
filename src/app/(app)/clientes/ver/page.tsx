@@ -9,10 +9,10 @@ import {
   History,
   Pencil,
   Plus,
-  ArrowLeft,
   CalendarPlus,
 } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { CLASE_BOTON_BARRA, NavAcciones } from "@/components/nav-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EliminarCliente } from "@/components/clientes/eliminar-cliente";
@@ -149,30 +149,19 @@ export default function ClientePerfilPage() {
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <div className="flex items-center justify-between">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/clientes">
-            <ArrowLeft className="size-4" /> Clientes
+      {esAdmin && (
+        <NavAcciones>
+          <Link href={rutas.clienteEditar(perfil.id)} title="Editar" className={CLASE_BOTON_BARRA}>
+            <Pencil />
+            <span className="sr-only">Editar cliente</span>
           </Link>
-        </Button>
-        {esAdmin && (
-          <div className="flex gap-1">
-            <Button variant="outline" size="sm" asChild>
-              <Link href={rutas.clienteEditar(perfil.id)}>
-                <Pencil className="size-4" /> Editar
-              </Link>
-            </Button>
-            <EliminarCliente
-              id={perfil.id}
-              deshabilitado={perfil.contratas.length > 0}
-            />
-          </div>
-        )}
-      </div>
+          <EliminarCliente id={perfil.id} deshabilitado={perfil.contratas.length > 0} />
+        </NavAcciones>
+      )}
 
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight">{perfil.nombre}</h1>
+          <h2 className="text-2xl font-bold tracking-tight">{perfil.nombre}</h2>
           <ScorePagoBadge score={perfil.scorePago} />
         </div>
         {perfil.telefono && (

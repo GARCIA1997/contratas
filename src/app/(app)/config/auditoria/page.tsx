@@ -1,9 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { requireUser } from "@/lib/session";
 import { listAuditoria } from "@/lib/audit";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
@@ -54,18 +51,10 @@ export default async function AuditoriaPage() {
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href="/config">
-          <ArrowLeft className="size-4" /> Configuración
-        </Link>
-      </Button>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Actividad</h1>
-        <p className="text-sm text-muted-foreground">
-          Acciones sensibles del espacio (eliminaciones, deudas, cambios de
-          usuario), las más recientes primero.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Acciones sensibles del espacio (eliminaciones, deudas, cambios de
+        usuario), las más recientes primero.
+      </p>
 
       {entradas.length === 0 ? (
         <Card>

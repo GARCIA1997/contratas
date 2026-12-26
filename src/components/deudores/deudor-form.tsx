@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +11,7 @@ import { guardarOperacion } from "@/lib/offline/guardar";
 import { mensajeDeError } from "@/lib/offline/conexion";
 import { useIdempotencia } from "@/lib/offline/use-idempotencia";
 import { rutas } from "@/lib/rutas";
+import { useCerrarHacia } from "@/lib/use-navegacion";
 
 export type DeudorInicial = {
   id: string;
@@ -24,6 +23,7 @@ export type DeudorInicial = {
 
 export function DeudorForm({ inicial }: { inicial?: DeudorInicial }) {
   const router = useRouter();
+  const cerrarHacia = useCerrarHacia();
   const claims = useAuthClaims();
   const idem = useIdempotencia();
   const editando = !!inicial;
@@ -70,7 +70,7 @@ export function DeudorForm({ inicial }: { inicial?: DeudorInicial }) {
       });
       idem.confirmado();
       if (r.enServidor && ownerId) await syncAll(ownerId, { forzar: true });
-      router.push(rutas.deudor(id));
+      cerrarHacia(rutas.deudor(id));
       if (r.enServidor) router.refresh();
     } catch (e) {
       setError(mensajeDeError(e));
@@ -81,15 +81,6 @@ export function DeudorForm({ inicial }: { inicial?: DeudorInicial }) {
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href={editando ? rutas.deudor(inicial!.id) : "/deudores"}>
-          <ArrowLeft className="size-4" /> Volver
-        </Link>
-      </Button>
-      <h1 className="text-2xl font-bold tracking-tight">
-        {editando ? "Editar deudor" : "Nuevo deudor"}
-      </h1>
-
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="nombre">Nombre</Label>

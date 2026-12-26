@@ -12,6 +12,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfigForm } from "@/components/config/config-form";
+import { CuentaPanel } from "@/components/config/cuenta-panel";
 import { InstallButton } from "@/components/pwa/install-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificacionesPanel } from "@/components/pwa/notificaciones-panel";
@@ -34,8 +35,6 @@ export default function ConfigPage() {
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <h1 className="text-2xl font-bold tracking-tight">Configuración</h1>
-
       {!esAdmin && (
         <Card>
           <CardContent className="p-4 text-sm text-muted-foreground">
@@ -115,6 +114,11 @@ export default function ConfigPage() {
           <DiagnosticoSync ownerId={ownerId} />
         </div>
       )}
+
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold text-muted-foreground">Cuenta</h2>
+        <CuentaPanel />
+      </div>
     </div>
   );
 }

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { TipoContrata } from "@prisma/client";
-import { Plus, Calculator } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { HandCoins, Plus } from "lucide-react";
+import { CLASE_BOTON_BARRA, NavAcciones } from "@/components/nav-bar";
 import { ContratasLista } from "@/components/contratas/contratas-lista";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
 import { getContratas } from "@/lib/offline/repo";
@@ -44,23 +44,22 @@ export default function ContratasPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">Contratas</h1>
-        <div className="flex gap-1.5">
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/calculadora">
-              <Calculator className="size-4" /> Calculadora
-            </Link>
-          </Button>
-          {esAdmin && (
-            <Button asChild size="sm">
-              <Link href={`/contratas/nueva?tipo=${nuevaTipo}`}>
-                <Plus className="size-4" /> Nueva
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
+      <NavAcciones>
+        <Link href="/calculadora" title="Calculadora de préstamo" className={CLASE_BOTON_BARRA}>
+          <HandCoins />
+          <span className="sr-only">Calculadora de préstamo</span>
+        </Link>
+        {esAdmin && (
+          <Link
+            href={`/contratas/nueva?tipo=${nuevaTipo}`}
+            title="Nueva contrata"
+            className={CLASE_BOTON_BARRA}
+          >
+            <Plus />
+            <span className="sr-only">Nueva contrata</span>
+          </Link>
+        )}
+      </NavAcciones>
 
       <div className="flex gap-1 rounded-full bg-muted p-1">
         {PERIODOS.map((p) => (

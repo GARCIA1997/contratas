@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,9 @@ export function PanelSync(props: {
 
   if (!abierto) return null;
 
-  return (
+  // Al body: el botón que lo abre vive en la barra, que tiene su propia capa
+  // y dejaría el panel por debajo del tab bar.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={onCerrar}>
       <div
         role="dialog"
@@ -86,7 +89,8 @@ export function PanelSync(props: {
           </Button>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

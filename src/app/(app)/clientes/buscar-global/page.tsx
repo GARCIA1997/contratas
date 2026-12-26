@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, MapPin, Phone, Search, UserSearch } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Loader2, MapPin, Phone, Search, UserSearch } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ScorePagoBadge } from "@/components/score-pago-badge";
@@ -51,19 +50,10 @@ export default function BuscarClienteGlobalPage() {
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href="/clientes">
-          <ArrowLeft className="size-4" /> Clientes
-        </Link>
-      </Button>
-
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Buscar en otras carteras</h1>
-        <p className="text-sm text-muted-foreground">
-          Encuentra si un cliente nuevo ya tiene contratas con otro
-          administrador, antes de prestarle.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Encuentra si un cliente nuevo ya tiene contratas con otro
+        administrador, antes de prestarle.
+      </p>
 
       <div className="relative">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

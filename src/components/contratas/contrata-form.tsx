@@ -7,8 +7,7 @@ import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { ArrowLeft, Check } from "lucide-react";
-import Link from "next/link";
+import { Check } from "lucide-react";
 import type { TipoContrata } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +36,7 @@ import {
 } from "@/components/contratas/contrata-creada";
 import { usePrimerPago } from "@/lib/offline/use-primer-pago";
 import { rutas } from "@/lib/rutas";
+import { useCerrarHacia } from "@/lib/use-navegacion";
 
 export type ClienteOpcion = { id: string; nombre: string };
 
@@ -74,7 +74,6 @@ export function ContrataForm({
   nombreApp,
   inicial,
   clientePreseleccionado,
-  volverHref: volverHrefProp,
   montoInicial,
   fechaInicioInicial,
   citaId,
@@ -88,7 +87,6 @@ export function ContrataForm({
   inicial?: ContrataInicial;
   /** Si se crea desde el perfil de un cliente: se omite el selector. */
   clientePreseleccionado?: ClienteOpcion;
-  volverHref?: string;
   /** Solo al crear (no en edición): monto/fecha de referencia con los que
    * arranca el formulario, editables — usado al convertir una cita
    * agendada en contrata real. Ignorado si se pasa `inicial`. */
@@ -106,6 +104,7 @@ export function ContrataForm({
   citaId?: string | null;
 }) {
   const router = useRouter();
+  const cerrarHacia = useCerrarHacia();
   const claims = useAuthClaims();
   const idem = useIdempotencia();
   const editando = !!inicial;
@@ -301,7 +300,7 @@ export function ContrataForm({
     });
     idem.confirmado();
     if (r.enServidor && ownerId) await syncAll(ownerId, { forzar: true });
-    router.push(rutas.contrata(contrataId));
+    cerrarHacia(rutas.contrata(contrataId));
     router.refresh();
   }
 
@@ -364,7 +363,6 @@ export function ContrataForm({
     }
   }
 
-  const volverHref = volverHrefProp ?? "/contratas";
   const montoNumPreview = parseFloat(monto) || 0;
   const entregar = incluirOtras
     ? Math.round((montoNumPreview - saldoOtras) * 100) / 100
@@ -377,15 +375,6 @@ export function ContrataForm({
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href={editando ? rutas.contrata(inicial!.id) : volverHref}>
-          <ArrowLeft className="size-4" /> Volver
-        </Link>
-      </Button>
-      <h1 className="text-2xl font-bold tracking-tight">
-        {editando ? "Editar contrata" : "Nueva contrata"}
-      </h1>
-
       <form onSubmit={onSubmit} className="space-y-4">
         {/* Cliente */}
         <div className="space-y-2">

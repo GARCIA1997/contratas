@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { EnlaceCierre } from "@/components/enlace-cierre";
 import { Button } from "@/components/ui/button";
 import {
   ReciboEntregaPanel,
@@ -64,10 +64,10 @@ export function ContrataCreadaPanel({
       />
 
       <Button variant="outline" className="w-full" asChild>
-        <Link href={rutas.contrata(contrata.id)}>Ver la contrata</Link>
+        <EnlaceCierre href={rutas.contrata(contrata.id)}>Ver la contrata</EnlaceCierre>
       </Button>
       <Button variant="ghost" className="w-full" asChild>
-        <Link href="/contratas">Volver a contratas</Link>
+        <EnlaceCierre href="/contratas">Volver a contratas</EnlaceCierre>
       </Button>
     </div>
   );

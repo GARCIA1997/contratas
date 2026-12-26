@@ -2,8 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { EnlaceCierre } from "@/components/enlace-cierre";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +12,7 @@ import { guardarOperacion } from "@/lib/offline/guardar";
 import { mensajeDeError } from "@/lib/offline/conexion";
 import { useIdempotencia } from "@/lib/offline/use-idempotencia";
 import { rutas } from "@/lib/rutas";
+import { useCerrarHacia } from "@/lib/use-navegacion";
 import { verificarClienteNuevo, type Verificacion } from "@/lib/offline/verificar-cliente";
 import { AvisoClienteExistente } from "@/components/clientes/aviso-cliente-existente";
 import { PresentacionCliente } from "@/components/clientes/presentacion-cliente";
@@ -30,6 +30,7 @@ export type ClienteInicial = {
 
 export function ClienteForm({ inicial }: { inicial?: ClienteInicial }) {
   const router = useRouter();
+  const cerrarHacia = useCerrarHacia();
   const claims = useAuthClaims();
   const idem = useIdempotencia();
   const editando = !!inicial;
@@ -105,7 +106,7 @@ export function ClienteForm({ inicial }: { inicial?: ClienteInicial }) {
         setCreado({ id, nombre: datos.nombre, telefono: datos.telefono });
         return;
       }
-      router.push(rutas.cliente(id));
+      cerrarHacia(rutas.cliente(id));
       if (r.enServidor) router.refresh();
     } catch (e) {
       setError(mensajeDeError(e));
@@ -127,10 +128,10 @@ export function ClienteForm({ inicial }: { inicial?: ClienteInicial }) {
         </Card>
         <PresentacionCliente cliente={creado} />
         <Button variant="outline" className="w-full" asChild>
-          <Link href={rutas.cliente(creado.id)}>Ver el cliente</Link>
+          <EnlaceCierre href={rutas.cliente(creado.id)}>Ver el cliente</EnlaceCierre>
         </Button>
         <Button variant="ghost" className="w-full" asChild>
-          <Link href={`/contratas/nueva?clienteId=${creado.id}`}>Entregarle una contrata</Link>
+          <EnlaceCierre href={`/contratas/nueva?clienteId=${creado.id}`}>Entregarle una contrata</EnlaceCierre>
         </Button>
       </div>
     );
@@ -138,15 +139,6 @@ export function ClienteForm({ inicial }: { inicial?: ClienteInicial }) {
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href={editando ? rutas.cliente(inicial!.id) : "/clientes"}>
-          <ArrowLeft className="size-4" /> Volver
-        </Link>
-      </Button>
-      <h1 className="text-2xl font-bold tracking-tight">
-        {editando ? "Editar cliente" : "Nuevo cliente"}
-      </h1>
-
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="nombre">Nombre</Label>

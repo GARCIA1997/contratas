@@ -43,7 +43,14 @@ export type Descarga =
   | { etapa: "en-curso"; progreso: ProgresoDescarga }
   | { etapa: "revisar"; reporte: ReporteDescarga };
 
-export function ControlSync({ ownerId }: { ownerId: string }) {
+export function ControlSync({
+  ownerId,
+  soloIcono = false,
+}: {
+  ownerId: string;
+  /** En pantallas de detalle el texto le quitaría el lugar al título. */
+  soloIcono?: boolean;
+}) {
   const router = useRouter();
   const estado = useEstadoSync(ownerId);
   const [abierto, setAbierto] = useState(false);
@@ -101,15 +108,23 @@ export function ControlSync({ ownerId }: { ownerId: string }) {
         onClick={() => setAbierto(true)}
         aria-label={`Sincronización: ${resumen.etiqueta}. Toca para ver detalles.`}
         className={cn(
-          "relative flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium tabular-nums transition-colors",
-          CLASE_TONO[resumen.tono]
+          "grid h-11 shrink-0 place-items-center",
+          soloIcono ? "w-9" : "px-1"
         )}
       >
-        <IconoEstado icono={resumen.icono} girando={sincronizando} />
-        <span className="whitespace-nowrap">{resumen.etiqueta}</span>
-        {resumen.sugerencia && (
-          <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-pagado ring-2 ring-background" />
-        )}
+        <span
+          className={cn(
+            "relative flex items-center gap-1 rounded-full text-[10px] font-medium tabular-nums transition-colors",
+            soloIcono ? "p-1.5 [&_svg]:size-4" : "px-2 py-1",
+            CLASE_TONO[resumen.tono]
+          )}
+        >
+          <IconoEstado icono={resumen.icono} girando={sincronizando} />
+          {!soloIcono && <span className="whitespace-nowrap">{resumen.etiqueta}</span>}
+          {resumen.sugerencia && (
+            <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-pagado ring-2 ring-background" />
+          )}
+        </span>
       </button>
       <PanelSync
         abierto={abierto}

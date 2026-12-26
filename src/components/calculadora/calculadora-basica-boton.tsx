@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Calculator } from "lucide-react";
 import { Popup } from "@/components/ui/popup";
 import { CalculadoraBasica } from "@/components/calculadora/calculadora-basica";
@@ -21,15 +22,20 @@ export function CalculadoraBasicaBoton() {
         type="button"
         onClick={() => setAbierta(true)}
         title="Calculadora"
-        className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="grid h-11 w-9 shrink-0 place-items-center rounded-full transition-colors hover:text-primary active:opacity-60"
       >
-        <Calculator className="size-4" />
+        <Calculator className="size-5" />
         <span className="sr-only">Calculadora</span>
       </button>
 
-      <Popup open={abierta} onClose={() => setAbierta(false)} className="max-w-[280px]">
-        <CalculadoraBasica />
-      </Popup>
+      {/* Al body: dentro de la barra quedaría por debajo del tab bar. */}
+      {abierta &&
+        createPortal(
+          <Popup open onClose={() => setAbierta(false)} className="max-w-[280px]">
+            <CalculadoraBasica />
+          </Popup>,
+          document.body
+        )}
     </>
   );
 }

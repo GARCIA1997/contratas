@@ -70,7 +70,7 @@ src/
   components/
     ui/                shadcn/ui (button, card, input, label)
     bottom-nav.tsx     Navegación inferior (5 secciones)
-    app-header.tsx     Header con nombre de app + logout
+    nav-bar.tsx        Barra de navegación única (título, atrás y acciones)
   lib/
     auth.ts            Config NextAuth (credenciales + Google, roles)
     prisma.ts          Cliente Prisma singleton

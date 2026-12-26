@@ -2,11 +2,10 @@
 
 import { errorDeMontos } from "@/lib/contrata";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { ArrowLeft } from "lucide-react";
 import type { TipoContrata } from "@prisma/client";
+import { EnlaceCierre } from "@/components/enlace-cierre";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FechaInput } from "@/components/ui/fecha-input";
@@ -276,10 +275,10 @@ export function UnificarForm({
           descuentos={{ liquidacionAnterior: liquidado.saldo, contratasAnteriores: liquidado.contratas }}
         />
         <Button variant="outline" className="w-full" asChild>
-          <Link href={rutas.contrata(unificada.id)}>Ver la contrata nueva</Link>
+          <EnlaceCierre href={rutas.contrata(unificada.id)}>Ver la contrata nueva</EnlaceCierre>
         </Button>
         <Button variant="ghost" className="w-full" asChild>
-          <Link href={rutas.cliente(clienteId)}>Volver al cliente</Link>
+          <EnlaceCierre href={rutas.cliente(clienteId)}>Volver al cliente</EnlaceCierre>
         </Button>
       </div>
     );
@@ -287,17 +286,7 @@ export function UnificarForm({
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href={rutas.cliente(clienteId)}>
-          <ArrowLeft className="size-4" /> Volver
-        </Link>
-      </Button>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">
-          Unificar contratas
-        </h1>
-        <p className="text-sm text-muted-foreground">{clienteNombre}</p>
-      </div>
+      <p className="text-sm text-muted-foreground">{clienteNombre}</p>
 
       <Card>
         <CardContent className="space-y-2 p-4">

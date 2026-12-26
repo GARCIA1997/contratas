@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Copy, Eye, Loader2, MapPin, Phone } from "lucide-react";
+import { Copy, Eye, Loader2, MapPin, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EstadoBadge } from "@/components/estado-badge";
@@ -87,11 +86,6 @@ export default function ClienteGlobalDetallePage() {
   if (cliente === null) {
     return (
       <div className="space-y-4 md:max-w-xl">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/clientes/buscar-global">
-            <ArrowLeft className="size-4" /> Volver
-          </Link>
-        </Button>
         <p className="py-10 text-center text-sm text-muted-foreground">
           {error ?? "Cliente no encontrado."}
         </p>
@@ -101,12 +95,6 @@ export default function ClienteGlobalDetallePage() {
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href="/clientes/buscar-global">
-          <ArrowLeft className="size-4" /> Volver
-        </Link>
-      </Button>
-
       <div className="flex items-start gap-2.5 rounded-2xl border border-primary/30 bg-primary/5 p-3.5">
         <Eye className="mt-0.5 size-4 shrink-0 text-primary" />
         <p className="text-xs text-muted-foreground">
@@ -118,7 +106,7 @@ export default function ClienteGlobalDetallePage() {
 
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight">{cliente.nombre}</h1>
+          <h2 className="text-2xl font-bold tracking-tight">{cliente.nombre}</h2>
           <ScorePagoBadge score={cliente.scorePago} />
         </div>
         {cliente.telefono && (
