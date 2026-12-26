@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alinearADiaCobro, anclarFechaCliente, calcularFechasPago, hoyISO, sugerirPrimerPago } from "./fechas";
+import { alinearADiaCobro, anclarFechaCliente, calcularFechasPago, sugerirPrimerPago } from "./fechas";
 
 describe("anclarFechaCliente", () => {
   it("lee el año/mes/día en UTC y los reconstruye en hora local", () => {
@@ -128,11 +128,5 @@ describe("sugerirPrimerPago", () => {
   });
   it("MENSUAL: mismo día del mes siguiente", () => {
     expect(sugerirPrimerPago("MENSUAL", new Date(2026, 8, 22), "QUINCE_DIAS", 1)).toBe("2026-10-22");
-  });
-});
-
-describe("hoyISO", () => {
-  it("usa el día del teléfono también en la noche, cuando en UTC ya es mañana", () => {
-    expect(hoyISO(new Date(2026, 11, 26, 23, 30))).toBe("2026-12-26");
   });
 });

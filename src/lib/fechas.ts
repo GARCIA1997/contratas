@@ -2,7 +2,6 @@ import {
   addDays,
   addMonths,
   differenceInCalendarDays,
-  format,
   getDate,
   getDay,
   lastDayOfMonth,
@@ -33,14 +32,6 @@ function anclarFecha(d: Date): Date {
 export function anclarFechaCliente(d: Date | string): Date {
   const fecha = typeof d === "string" ? new Date(d) : d;
   return new Date(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate());
-}
-
-/**
- * Hoy (yyyy-MM-dd) según el teléfono. No usar `toISOString()` para esto: da
- * el día en UTC, que en México ya es mañana después de las 6 p. m.
- */
-export function hoyISO(hoy: Date = new Date()): string {
-  return format(hoy, "yyyy-MM-dd");
 }
 
 /**

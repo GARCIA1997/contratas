@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { ModoQuincenal, TipoContrata } from "@prisma/client";
-import { hoyISO, sugerirPrimerPago } from "@/lib/fechas";
+import { sugerirPrimerPago } from "@/lib/fechas";
+import { hoyISO } from "@/lib/hoy";
 import { getConfiguracion } from "@/lib/offline/repo";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
 import { CONFIG_DEFAULTS } from "@/lib/config";

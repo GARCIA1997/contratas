@@ -19,7 +19,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useErrores } from "@/lib/use-errores";
 import { formatMoneda } from "@/lib/utils";
 import { errorEntero, errorMonto, soloErrores } from "@/lib/validar-captura";
-import { anclarFechaCliente, hoyISO } from "@/lib/fechas";
+import { anclarFechaCliente } from "@/lib/fechas";
+import { hoyISO } from "@/lib/hoy";
 
 export function CalculadoraPrestamo({
   cuotasPorDefecto,

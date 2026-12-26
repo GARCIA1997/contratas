@@ -21,7 +21,7 @@ import { syncCitas } from "@/lib/offline/sync";
 import { guardarOperacion } from "@/lib/offline/guardar";
 import { mensajeDeError } from "@/lib/offline/conexion";
 import { useIdempotencia } from "@/lib/offline/use-idempotencia";
-import { hoyISO } from "@/lib/fechas";
+import { hoyISO } from "@/lib/hoy";
 import { rutas } from "@/lib/rutas";
 import { useErrores } from "@/lib/use-errores";
 import { errorMonto, soloErrores } from "@/lib/validar-captura";

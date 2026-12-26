@@ -24,7 +24,7 @@ import { cn, formatMoneda } from "@/lib/utils";
 import { enqueue } from "@/lib/offline/queue";
 import { syncDeudores } from "@/lib/offline/sync";
 import { rutas } from "@/lib/rutas";
-import { hoyISO } from "@/lib/fechas";
+import { hoyISO } from "@/lib/hoy";
 import { soltarGuardia } from "@/lib/guardia-salida";
 import { useCerrarHacia } from "@/lib/use-navegacion";
 import { useErrores } from "@/lib/use-errores";
