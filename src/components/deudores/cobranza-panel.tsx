@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { FechaInput } from "@/components/ui/fecha-input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { useCampoEntero } from "@/lib/use-campo-entero";
 import { confirmar } from "@/lib/dialogo";
 import { DIAS_POSIBLES, MINUTOS_POSIBLES, NIVELES, etiquetaIntervalo, textoCobranza } from "@/lib/whatsapp-auto/cobranza";
 
@@ -66,6 +67,7 @@ export function CobranzaPanel({
   const [nivel, setNivel] = useState(1);
   const [escalar, setEscalar] = useState(true);
   const [escalarCada, setEscalarCada] = useState(2);
+  const campoEscalar = useCampoEntero(escalarCada, setEscalarCada);
   const [fin, setFin] = useState<Fin>("manual");
   const [terminaEn, setTerminaEn] = useState("");
   const [maxMensajes, setMaxMensajes] = useState("6");
@@ -129,7 +131,17 @@ export function CobranzaPanel({
     setEditando(true);
   }
 
+  /** Qué corregir antes de guardar, o null si todo está en rango. */
+  function errorDeRangos(): string | null {
+    const enRango = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
+    if (escalar && nivel < 3 && !enRango(escalarCada, 10)) return "Sube de intensidad cada 1 a 10 mensajes";
+    if (fin === "mensajes" && !enRango(Number(maxMensajes), 60)) return "Elige entre 1 y 60 mensajes";
+    return null;
+  }
+
   async function guardar() {
+    const errRangos = errorDeRangos();
+    if (errRangos) return setError(errRangos);
     const ok = await llamar("PUT", {
       cadaDias,
       cadaMinutos: unidad === "minutos" ? cadaMinutos : null,
@@ -296,12 +308,10 @@ export function CobranzaPanel({
                   <input type="checkbox" checked={escalar} onChange={(e) => setEscalar(e.target.checked)} />
                   Subir de intensidad cada
                   <Input
-                    type="number"
+                    {...campoEscalar}
                     min={1}
                     max={10}
-                    value={escalarCada}
                     disabled={!escalar}
-                    onChange={(e) => setEscalarCada(Math.max(1, Math.min(10, Number(e.target.value) || 1)))}
                     className="h-8 w-16"
                   />
                   mensajes

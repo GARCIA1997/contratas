@@ -14,6 +14,7 @@ import { FechaInput } from "@/components/ui/fecha-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoneda, cn } from "@/lib/utils";
+import { useCampoEntero } from "@/lib/use-campo-entero";
 import { anclarFechaCliente } from "@/lib/fechas";
 
 const TIPOS: { key: TipoContrata; label: string }[] = [
@@ -39,6 +40,7 @@ export function CalculadoraPrestamo({
   const [tipo, setTipo] = useState<TipoContrata>("SEMANAL");
   const [monto, setMonto] = useState("");
   const [numCuotas, setNumCuotas] = useState(cuotasPorDefecto);
+  const campoCuotas = useCampoEntero(numCuotas, setNumCuotas);
   const [fechaInicio, setFechaInicio] = useState(hoyISO());
   const [abonoSugerido, setAbonoSugerido] = useState<number | null>(null);
   const [fechas, setFechas] = useState<string[]>([]);
@@ -86,7 +88,7 @@ export function CalculadoraPrestamo({
     }
   }
 
-  const totalAPagar = abonoSugerido ? abonoSugerido * numCuotas : 0;
+  const totalAPagar = abonoSugerido ? abonoSugerido * fechas.length : 0;
   const interesTotal = abonoSugerido ? totalAPagar - montoCalculado : 0;
   const ultimaFecha = fechas.length > 0 ? fechas[fechas.length - 1] : null;
 
@@ -134,11 +136,10 @@ export function CalculadoraPrestamo({
                 <Label htmlFor="calc-cuotas"># de cuotas</Label>
                 <Input
                   id="calc-cuotas"
-                  type="number"
+                  {...campoCuotas}
                   min={1}
                   max={maxCuotas}
-                  value={numCuotas}
-                  onChange={(e) => setNumCuotas(parseInt(e.target.value, 10) || 1)}
+                  required
                 />
               </div>
               <div>

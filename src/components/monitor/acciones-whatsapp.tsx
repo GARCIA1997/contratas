@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { coincideBusqueda } from "@/lib/texto";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useCampoEntero } from "@/lib/use-campo-entero";
 import { avisar, confirmar as pedirConfirmacion } from "@/lib/dialogo";
 import {
   AJUSTES_POR_DEFECTO,
@@ -496,6 +497,7 @@ export function FormAjustesEnvio({ cuentaId, inicial }: { cuentaId: string; inic
     setEstado(null);
     setA((x) => ({ ...x, [k]: v }));
   };
+  const campoCupo = useCampoEntero(a.cupoDiario, (n) => cambiar("cupoDiario", n));
   const avisos = avisosPorCuota(a);
   const sinCambios = JSON.stringify(a) === JSON.stringify(inicial);
 
@@ -596,12 +598,11 @@ export function FormAjustesEnvio({ cuentaId, inicial }: { cuentaId: string; inic
           <div className="flex flex-wrap items-center gap-space-xs font-body-sm text-body-sm text-on-surface">
             Máximo
             <input
-              type="number"
+              {...campoCupo}
               min={20}
               max={CUPO_MAXIMO}
+              required
               className={cn(SELECT, "w-20")}
-              value={a.cupoDiario}
-              onChange={(e) => cambiar("cupoDiario", Number(e.target.value))}
             />
             mensajes al día (hasta {CUPO_MAXIMO})
           </div>

@@ -54,11 +54,11 @@ export function ConfigForm({
         nombreApp: inicial.nombreApp,
         colorPrimario: inicial.colorPrimario,
         logoUrl: inicial.logoUrl,
-        tasaSemanal: parseFloat(c.tasaSemanal) || 0,
-        tasaQuincenal: parseFloat(c.tasaQuincenal) || 0,
-        tasaMensual: parseFloat(c.tasaMensual) || 0,
-        cuotasPorDefecto: parseInt(c.cuotasPorDefecto) || 1,
-        maxCuotas: parseInt(c.maxCuotas) || 1,
+        tasaSemanal: parseFloat(c.tasaSemanal),
+        tasaQuincenal: parseFloat(c.tasaQuincenal),
+        tasaMensual: parseFloat(c.tasaMensual),
+        cuotasPorDefecto: parseInt(c.cuotasPorDefecto),
+        maxCuotas: parseInt(c.maxCuotas),
         modoFechasQuincenal: c.modoFechasQuincenal,
         diaCobroSemanal: parseInt(c.diaCobroSemanal),
       }),
@@ -94,6 +94,7 @@ export function ConfigForm({
                   step="0.01"
                   min="0"
                   value={c.tasaSemanal}
+                  required
                   onChange={(e) => set("tasaSemanal", e.target.value)}
                   disabled={disabled}
                   className="px-2 text-center"
@@ -110,6 +111,7 @@ export function ConfigForm({
                   step="0.01"
                   min="0"
                   value={c.tasaQuincenal}
+                  required
                   onChange={(e) => set("tasaQuincenal", e.target.value)}
                   disabled={disabled}
                   className="px-2 text-center"
@@ -126,6 +128,7 @@ export function ConfigForm({
                   step="0.01"
                   min="0"
                   value={c.tasaMensual}
+                  required
                   onChange={(e) => set("tasaMensual", e.target.value)}
                   disabled={disabled}
                   className="px-2 text-center"
@@ -154,6 +157,7 @@ export function ConfigForm({
                 min="1"
                 max="52"
                 value={c.cuotasPorDefecto}
+                required
                 onChange={(e) => set("cuotasPorDefecto", e.target.value)}
                 disabled={disabled}
                 className="text-center"
@@ -170,6 +174,7 @@ export function ConfigForm({
                 min="1"
                 max="52"
                 value={c.maxCuotas}
+                required
                 onChange={(e) => set("maxCuotas", e.target.value)}
                 disabled={disabled}
                 className="text-center"

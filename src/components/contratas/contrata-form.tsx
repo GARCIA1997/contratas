@@ -37,6 +37,7 @@ import {
 import { usePrimerPago } from "@/lib/offline/use-primer-pago";
 import { rutas } from "@/lib/rutas";
 import { useCerrarHacia } from "@/lib/use-navegacion";
+import { useCampoEntero } from "@/lib/use-campo-entero";
 
 export type ClienteOpcion = { id: string; nombre: string };
 
@@ -133,6 +134,7 @@ export function ContrataForm({
   const [numCuotas, setNumCuotas] = useState(
     inicial?.numCuotas ?? cuotasPorDefecto
   );
+  const campoCuotas = useCampoEntero(numCuotas, setNumCuotas);
   // Al crear se sugiere un periodo después de la entrega (hoy, o el día de
   // la cita agendada que se está convirtiendo); al editar se respeta la
   // fecha que ya tiene la contrata.
@@ -539,11 +541,9 @@ export function ContrataForm({
             <Label htmlFor="cuotas">Cuotas</Label>
             <Input
               id="cuotas"
-              type="number"
+              {...campoCuotas}
               min="1"
               max={maxCuotas}
-              value={numCuotas}
-              onChange={(e) => setNumCuotas(Number(e.target.value))}
               required
             />
           </div>

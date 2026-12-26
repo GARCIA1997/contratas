@@ -12,6 +12,7 @@ import { FechaInput } from "@/components/ui/fecha-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoneda } from "@/lib/utils";
+import { useCampoEntero } from "@/lib/use-campo-entero";
 import { anclarFechaCliente } from "@/lib/fechas";
 import { syncAll } from "@/lib/offline/sync";
 import { obtenerPreview, prepararEntregaLocal } from "@/lib/offline/entrega-local";
@@ -122,6 +123,7 @@ export function RenovarForm({
   const [tipo, setTipo] = useState<TipoContrata>(tipoOriginal);
   const [monto, setMonto] = useState("");
   const [numCuotas, setNumCuotas] = useState(cuotasPorDefecto);
+  const campoCuotas = useCampoEntero(numCuotas, setNumCuotas);
   const [fechaInicio, setFechaInicio] = usePrimerPago(tipo);
   const [abono, setAbono] = useState("");
   const [notas, setNotas] = useState("");
@@ -388,11 +390,9 @@ export function RenovarForm({
             <Label htmlFor="cuotas">Cuotas</Label>
             <Input
               id="cuotas"
-              type="number"
+              {...campoCuotas}
               min="1"
               max={maxCuotas}
-              value={numCuotas}
-              onChange={(e) => setNumCuotas(Number(e.target.value))}
               required
             />
           </div>
