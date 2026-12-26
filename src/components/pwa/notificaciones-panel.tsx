@@ -4,70 +4,24 @@ import { modoLocalActivo } from "@/lib/offline/modo-local";
 import { useEffect, useState } from "react";
 import { Bell, BellOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-function urlBase64ToUint8Array(base64: string) {
-  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
-  const b64 = (base64 + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(b64);
-  const arr = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
-  return arr;
-}
-
-type Estado = "cargando" | "no-soportado" | "deshabilitado" | "activa" | "inactiva";
+import { activarAvisos, desactivarAvisos, estadoAvisos, type EstadoAvisos } from "@/lib/pwa/avisos";
 
 export function NotificacionesPanel() {
-  const [estado, setEstado] = useState<Estado>("cargando");
-  const [vapidKey, setVapidKey] = useState("");
+  const [estado, setEstado] = useState<EstadoAvisos | "cargando">("cargando");
   const [msg, setMsg] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      if (
-        typeof window === "undefined" ||
-        !("serviceWorker" in navigator) ||
-        !("PushManager" in window)
-      ) {
-        setEstado("no-soportado");
-        return;
-      }
-      const res = await fetch("/api/push/public-key");
-      const data = await res.json();
-      if (!data.enabled || !data.key) {
-        setEstado("deshabilitado");
-        return;
-      }
-      setVapidKey(data.key);
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      setEstado(sub ? "activa" : "inactiva");
-    })().catch(() => setEstado("no-soportado"));
+    estadoAvisos().then(setEstado, () => setEstado("no-soportado"));
   }, []);
 
   async function activar() {
     setOcupado(true);
     setMsg(null);
     try {
-      const permiso = await Notification.requestPermission();
-      if (permiso !== "granted") {
-        setMsg("Permiso denegado.");
-        setOcupado(false);
-        return;
-      }
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey),
-      });
-      const res = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(sub.toJSON()),
-      });
-      if (!res.ok) throw new Error();
-      setEstado("activa");
-      setMsg("Notificaciones activadas.");
+      const nuevo = await activarAvisos();
+      setEstado(nuevo);
+      if (nuevo === "activa") setMsg("Notificaciones activadas.");
     } catch {
       setMsg("No se pudo activar.");
     } finally {
@@ -79,18 +33,9 @@ export function NotificacionesPanel() {
     setOcupado(true);
     setMsg(null);
     try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (sub) {
-        await fetch("/api/push/subscribe", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ endpoint: sub.endpoint }),
-        });
-        await sub.unsubscribe();
-      }
+      await desactivarAvisos();
       setEstado("inactiva");
-      setMsg("Notificaciones desactivadas.");
+      setMsg("Notificaciones desactivadas en este teléfono.");
     } catch {
       setMsg("No se pudo desactivar.");
     } finally {
@@ -126,6 +71,14 @@ export function NotificacionesPanel() {
     );
   }
 
+  if (estado === "bloqueado") {
+    return (
+      <p className="text-center text-xs text-muted-foreground">
+        Las notificaciones están bloqueadas. Permítelas para Kredired en los ajustes del teléfono.
+      </p>
+    );
+  }
+
   return (
     <div className="space-y-2">
       {estado === "inactiva" ? (
@@ -135,7 +88,7 @@ export function NotificacionesPanel() {
           onClick={activar}
           disabled={ocupado}
         >
-          <Bell className="size-4" /> Activar recordatorios de cobros
+          <Bell className="size-4" /> Activar en este teléfono
         </Button>
       ) : (
         <div className="flex gap-2">

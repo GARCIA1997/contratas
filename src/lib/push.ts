@@ -17,13 +17,13 @@ export function vapidPublicKey(): string {
   return PUBLIC;
 }
 
-type Payload = {
+export type Payload = {
   title: string;
   body: string;
   url?: string;
 };
 
-/** Envía una notificación a todas las suscripciones de un usuario. */
+/** Envía una notificación a todas las suscripciones de un espacio. */
 export async function enviarAOwner(ownerId: string, payload: Payload) {
   return enviarASuscripciones({ ownerId }, payload);
 }
@@ -37,8 +37,16 @@ export async function enviarAUsuarios(userIds: string[], payload: Payload) {
   return enviarASuscripciones({ userId: { in: userIds } }, payload);
 }
 
+/**
+ * Dispositivos que activaron push antes de que se guardara de quién son:
+ * no se les puede avisar por persona, solo por espacio.
+ */
+export async function enviarASinPersona(ownerId: string, payload: Payload) {
+  return enviarASuscripciones({ ownerId, userId: null }, payload);
+}
+
 async function enviarASuscripciones(
-  where: { ownerId: string } | { userId: { in: string[] } },
+  where: { ownerId: string; userId?: null } | { userId: { in: string[] } },
   payload: Payload
 ) {
   if (!pushEnabled) return { enviadas: 0, deshabilitado: true };
@@ -119,6 +127,6 @@ export async function recordatorioCobrosHoy(
   return {
     title: `Cobros de hoy (${pagos.length})`,
     body: `${detalle}. Total esperado: $${total.toLocaleString("es-MX")}`,
-    url: "/",
+    url: "/ruta",
   };
 }

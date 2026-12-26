@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Plus, Search } from "lucide-react";
+import { Plus, UserSearch } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Button } from "@/components/ui/button";
+import { CLASE_BOTON_BARRA, NavAcciones } from "@/components/nav-bar";
 import { ClientesLista } from "@/components/clientes/clientes-lista";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
 import { getClientes } from "@/lib/offline/repo";
@@ -20,28 +20,18 @@ export default function ClientesPage() {
 
   return (
     <div className="space-y-4">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href="/">
-          <ArrowLeft className="size-4" /> Dashboard
-        </Link>
-      </Button>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">Clientes</h1>
-        {esAdmin && (
-          <div className="flex gap-1.5">
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/clientes/buscar-global">
-                <Search className="size-4" /> Otras carteras
-              </Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link href="/clientes/nuevo">
-                <Plus className="size-4" /> Nuevo
-              </Link>
-            </Button>
-          </div>
-        )}
-      </div>
+      {esAdmin && (
+        <NavAcciones>
+          <Link href="/clientes/buscar-global" title="Buscar en otras carteras" className={CLASE_BOTON_BARRA}>
+            <UserSearch />
+            <span className="sr-only">Buscar en otras carteras</span>
+          </Link>
+          <Link href="/clientes/nuevo" title="Nuevo cliente" className={CLASE_BOTON_BARRA}>
+            <Plus />
+            <span className="sr-only">Nuevo cliente</span>
+          </Link>
+        </NavAcciones>
+      )}
 
       {clientes ? (
         <ClientesLista clientes={clientes} />

@@ -6,7 +6,6 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
-  ArrowLeft,
   Check,
   FileText,
   HandCoins,
@@ -16,16 +15,19 @@ import {
   Users,
 } from "lucide-react";
 import type { TipoContrata } from "@prisma/client";
+import { FilaRegistro } from "@/components/fila-registro";
+import { CLASE_BOTON_BARRA, NavAcciones } from "@/components/nav-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EstadoBadge } from "@/components/estado-badge";
-import { formatMoneda } from "@/lib/utils";
+import { cn, formatMoneda } from "@/lib/utils";
 import { estadoContrata, haTerminadoPeriodo, saldoPendiente } from "@/lib/contrata";
 import { enqueue } from "@/lib/offline/queue";
 import { mensajeRechazoAbono, repartirAbonoCuota } from "@/lib/abono-cuota";
 import { anclarFechaCliente } from "@/lib/fechas";
 import { rutas } from "@/lib/rutas";
+import { useCerrarHacia } from "@/lib/use-navegacion";
 import { avisar, confirmar } from "@/lib/dialogo";
 
 type PagoUI = {
@@ -75,6 +77,7 @@ export function ContrataDetalle({
   ownerId?: string | null;
 }) {
   const router = useRouter();
+  const cerrarHacia = useCerrarHacia();
   const pagos = contrata.pagos;
   const convertida = contrata.convertidaADeuda;
   const [seleccionada, setSeleccionada] = useState<number | null>(null);
@@ -300,14 +303,14 @@ export function ContrataDetalle({
         void avisar(e instanceof Error ? e.message : "No se pudo eliminar");
         return;
       }
-      router.push("/contratas");
+      cerrarHacia("/contratas");
       return;
     }
     const res = await fetch(`/api/contratas/${contrata.id}`, {
       method: "DELETE",
     });
     if (res.ok) {
-      router.push("/contratas");
+      cerrarHacia("/contratas");
       router.refresh();
     } else {
       setBorrando(false);
@@ -317,48 +320,12 @@ export function ContrataDetalle({
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <div className="flex items-center justify-between">
-        <Button
-          variant="ghost"
-          size="sm"
-          // Una contrata se puede abrir desde /contratas O desde el
-          // historial en el perfil del cliente — un href fijo a /contratas
-          // (como antes) sacaba al usuario a la lista aunque hubiera
-          // entrado desde el cliente. router.back() respeta de dónde vino
-          // de verdad; /contratas solo como respaldo si no hay historial
-          // (p. ej. se abrió el link directo).
-          onClick={() => {
-            if (window.history.length > 1) router.back();
-            else router.push("/contratas");
-          }}
-        >
-          <ArrowLeft className="size-4" /> Volver
-        </Button>
-        <div className="flex gap-1">
-          <Button variant="outline" size="sm" asChild>
-            <Link href={rutas.contrataRecibo(contrata.id)}>
-              <FileText className="size-4" /> Recibo
-            </Link>
-          </Button>
-          {esAdmin && (
-            <>
-              <Button variant="outline" size="sm" asChild>
-                <Link href={rutas.contrataEditar(contrata.id)}>
-                  <Pencil className="size-4" />
-                </Link>
-              </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={eliminar}
-                disabled={borrando}
-              >
-                <Trash2 className="size-4" />
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
+      <NavAcciones>
+        <Link href={rutas.contrataRecibo(contrata.id)} title="Recibo" className={CLASE_BOTON_BARRA}>
+          <FileText />
+          <span className="sr-only">Recibo</span>
+        </Link>
+      </NavAcciones>
 
       <div>
         <div className="flex items-center gap-2">
@@ -370,18 +337,41 @@ export function ContrataDetalle({
           </Link>
           <EstadoBadge estado={estado} />
         </div>
-        {contrata.beneficiarioNombre && (
-          <p className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-            <Users className="size-3" /> A nombre de {contrata.beneficiarioNombre}
+        <FilaRegistro
+          acciones={
+            esAdmin && (
+              <>
+                <Link href={rutas.contrataEditar(contrata.id)} title="Editar" className={CLASE_BOTON_BARRA}>
+                  <Pencil />
+                  <span className="sr-only">Editar contrata</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={eliminar}
+                  disabled={borrando}
+                  title="Eliminar"
+                  className={cn(CLASE_BOTON_BARRA, "text-destructive hover:text-destructive")}
+                >
+                  <Trash2 />
+                  <span className="sr-only">Eliminar contrata</span>
+                </button>
+              </>
+            )
+          }
+        >
+          {contrata.beneficiarioNombre && (
+            <p className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+              <Users className="size-3" /> A nombre de {contrata.beneficiarioNombre}
+            </p>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {TIPO_LABEL[contrata.tipo]} · inicio{" "}
+            {fecha(contrata.fechaInicio)}
           </p>
-        )}
-        <p className="text-sm text-muted-foreground">
-          {TIPO_LABEL[contrata.tipo]} · inicio{" "}
-          {fecha(contrata.fechaInicio)}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Contrata entregada el {fecha(contrata.creadoEn)}
-        </p>
+          <p className="text-xs text-muted-foreground">
+            Contrata entregada el {fecha(contrata.creadoEn)}
+          </p>
+        </FilaRegistro>
       </div>
 
       <Card>

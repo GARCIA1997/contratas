@@ -1,33 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/lib/session";
 import { handleApiError } from "@/lib/api";
-import { prisma } from "@/lib/prisma";
 import { enviarAOwner, recordatorioCobrosHoy, pushEnabled } from "@/lib/push";
 import { esCronAutorizado } from "@/lib/cron";
+import { enviarAvisosDiarios } from "@/lib/services/notificaciones";
 
-/** Envía el recordatorio de cobros de hoy a TODOS los usuarios suscritos. */
+/**
+ * Avisos de la mañana (cobros de hoy y, los lunes, resumen semanal) para
+ * todos los espacios. Corre aunque no haya push configurado: los avisos
+ * también se leen en la pantalla Notificaciones.
+ */
 async function enviarATodos() {
-  const owners = await prisma.pushSubscription.findMany({
-    distinct: ["ownerId"],
-    select: { ownerId: true },
-  });
-  let total = 0;
-  for (const { ownerId } of owners) {
-    const payload = await recordatorioCobrosHoy(ownerId);
-    if (payload) {
-      const r = await enviarAOwner(ownerId, payload);
-      total += r.enviadas;
-    }
-  }
-  return NextResponse.json({ ok: true, usuarios: owners.length, enviadas: total });
+  return NextResponse.json({ ok: true, ...(await enviarAvisosDiarios()) });
 }
 
 /** GET: usado por el crontab del VPS (Authorization: Bearer CRON_SECRET). */
 export async function GET(req: NextRequest) {
   try {
-    if (!pushEnabled) {
-      return NextResponse.json({ error: "Push no configurado" }, { status: 503 });
-    }
     if (!esCronAutorizado(req)) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
@@ -44,6 +33,10 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
+    if (esCronAutorizado(req)) {
+      return await enviarATodos();
+    }
+
     if (!pushEnabled) {
       return NextResponse.json(
         { error: "Push no configurado (faltan claves VAPID)" },
@@ -51,16 +44,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (esCronAutorizado(req)) {
-      return await enviarATodos();
-    }
-
     const user = await requireUser();
     const payload =
       (await recordatorioCobrosHoy(user.ownerId)) ?? {
         title: "Sin cobros hoy",
         body: "No tienes cuotas que venzan hoy.",
-        url: "/",
+        url: "/ruta",
       };
     const r = await enviarAOwner(user.ownerId, payload);
     return NextResponse.json({ ok: true, enviadas: r.enviadas });

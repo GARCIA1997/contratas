@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getCalidadDatos, type Severidad } from "@/lib/monitor/datos";
 import { fechaHora, numero } from "@/components/monitor/formato";
 import { Chips, Encabezado, KpiSimple } from "@/components/monitor/ui";
@@ -79,7 +80,7 @@ export default async function CalidadPage({
         />
       </Encabezado>
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-space-sm sm:gap-3.5">
         <KpiSimple titulo="Errores" icono="error" valor={numero(suma("error"))} pie="afectan dinero o cifras" tono={suma("error") ? "text-error" : "text-secondary"} />
         <KpiSimple titulo="Para revisar" icono="warning" valor={numero(suma("aviso"))} pie="posibles duplicados o capturas raras" tono={suma("aviso") ? "text-tertiary" : "text-secondary"} />
         <KpiSimple titulo="Datos incompletos" icono="info" valor={numero(suma("info"))} pie="limitan WhatsApp y recordatorios" />
@@ -96,7 +97,7 @@ export default async function CalidadPage({
           const e = ESTILO[r.severidad];
           return (
             <details key={r.id} className={cn("group rounded-xl bg-surface-container-low", e.borde)} open={r.severidad === "error" && r.total > 0 && r.total <= 10}>
-              <summary className="flex cursor-pointer list-none items-center gap-space-md px-space-lg py-space-md">
+              <summary className="flex cursor-pointer list-none items-center gap-space-md px-space-md py-space-md sm:px-space-lg">
                 <span className={cn("material-symbols-outlined text-[20px]", r.total ? e.tono : "text-secondary")}>
                   {r.total ? e.icono : "check_circle"}
                 </span>
@@ -120,8 +121,8 @@ export default async function CalidadPage({
                 </div>
               )}
               {r.filas.length > 0 && (
-                <div className="overflow-x-auto px-space-lg pb-space-md">
-                  <table className="w-full text-left">
+                <div className="overflow-x-auto px-space-md pb-space-md">
+                  <table className="tabla-apilada w-full text-left">
                     <thead>
                       <tr className="bg-surface-container-lowest font-label-xs text-label-xs uppercase tracking-wider text-outline">
                         <th className="rounded-l px-2.5 py-2">Usuario</th>
@@ -134,14 +135,14 @@ export default async function CalidadPage({
                     <tbody className="font-body-sm text-body-sm">
                       {r.filas.map((f, i) => (
                         <tr key={f.clave || i} className="transition-colors hover:bg-surface-container/60">
-                          <td className="px-2.5 py-2 text-on-surface-variant">{f.espacio ?? "—"}</td>
-                          <td className="px-2 py-2 text-on-surface">{f.cliente ?? "—"}</td>
-                          <td className="px-2 py-2 font-code-sm text-code-sm text-on-surface">{f.detalle}</td>
-                          <td className="px-2.5 py-2 font-code-sm text-code-sm text-on-surface-variant">
+                          <td data-etiqueta="Usuario" className="px-2.5 py-2 text-on-surface-variant">{f.espacio ?? "—"}</td>
+                          <td className="fila-titulo px-2 py-2 text-on-surface">{f.cliente ?? "—"}</td>
+                          <td data-etiqueta="Detalle" className="px-2 py-2 font-code-sm text-code-sm text-on-surface">{f.detalle}</td>
+                          <td data-etiqueta="Fecha" className="px-2.5 py-2 font-code-sm text-code-sm text-on-surface-variant">
                             {f.fecha ? fechaHora(f.fecha) : "—"}
                           </td>
-                          <td className="px-2.5 py-1.5 text-right">
-                            <div className="flex justify-end gap-1.5">
+                          <td className="fila-acciones px-2.5 py-1.5 text-right">
+                            <div className="flex flex-wrap gap-1.5 md:justify-end">
                               {r.id === "contratas-duplicadas" && <ComparaContratas revision={r.id} clave={f.clave} />}
                               {CON_DETALLE.has(r.id) && <DetalleContrata id={f.clave} />}
                               {r.id === "beneficiarios-parecidos" && (
@@ -167,7 +168,8 @@ export default async function CalidadPage({
         })}
       </div>
 
-      <a
+      <Link
+        replace
         href={`/monitor/calidad?${new URLSearchParams({
           ...(searchParams.rango ? { rango: searchParams.rango } : {}),
           ...(severidad ? { severidad } : {}),
@@ -176,7 +178,7 @@ export default async function CalidadPage({
         className="self-start font-label-sm text-label-sm text-primary hover:underline"
       >
         {verTodo ? "Ocultar revisiones sin hallazgos" : `Ver también las ${limpias} revisiones sin hallazgos`}
-      </a>
+      </Link>
     </>
   );
 }

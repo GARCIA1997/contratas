@@ -35,7 +35,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: { r
           <Vacio texto="Sin usuarios." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left">
+            <table className="tabla-apilada w-full text-left">
               <thead>
                 <tr className="bg-surface-container-lowest font-label-xs text-label-xs uppercase tracking-wider text-outline">
                   <th className="rounded-l px-2.5 py-2">#</th>
@@ -51,14 +51,14 @@ export default async function UsuariosPage({ searchParams }: { searchParams: { r
               <tbody className="font-body-sm text-body-sm">
                 {espacios.map((u, i) => (
                   <tr key={u.id} className="transition-colors hover:bg-surface-container/60">
-                    <td className="px-2.5 py-2.5 font-code-sm text-code-sm text-on-surface-variant">
+                    <td className="fila-oculta px-2.5 py-2.5 font-code-sm text-code-sm text-on-surface-variant">
                       {i < 3 && u.movimientos > 0 ? (
                         <span className={cn("material-symbols-outlined text-[18px]", MEDALLA[i])}>workspace_premium</span>
                       ) : (
                         i + 1
                       )}
                     </td>
-                    <td className="px-2 py-2.5">
+                    <td className="fila-titulo px-2 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-variant font-title-md text-title-md font-semibold text-on-surface">
                           {iniciales(u.nombre)}
@@ -69,14 +69,14 @@ export default async function UsuariosPage({ searchParams }: { searchParams: { r
                         </div>
                       </div>
                     </td>
-                    <td className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{u.miembros}</td>
-                    <td className={cn("px-2 py-2.5 text-right font-code-sm text-code-sm font-semibold", u.movimientos ? "text-secondary" : "text-outline")}>
+                    <td data-etiqueta="Miembros" className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{u.miembros}</td>
+                    <td data-etiqueta="Movimientos" className={cn("px-2 py-2.5 text-right font-code-sm text-code-sm font-semibold", u.movimientos ? "text-secondary" : "text-outline")}>
                       {numero(u.movimientos)}
                     </td>
-                    <td className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{numero(u.contratas)}</td>
-                    <td className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{numero(u.clientes)}</td>
-                    <td className="px-2 py-2.5 text-on-surface-variant">{haceCuanto(u.ultimaVez)}</td>
-                    <td className="px-2.5 py-2.5 font-code-sm text-code-sm text-on-surface-variant">{fechaHora(u.creadoEn)}</td>
+                    <td data-etiqueta="Contratas activas" className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{numero(u.contratas)}</td>
+                    <td data-etiqueta="Clientes" className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{numero(u.clientes)}</td>
+                    <td data-etiqueta="Última vez" className="px-2 py-2.5 text-on-surface-variant">{haceCuanto(u.ultimaVez)}</td>
+                    <td data-etiqueta="Alta" className="px-2.5 py-2.5 font-code-sm text-code-sm text-on-surface-variant">{fechaHora(u.creadoEn)}</td>
                   </tr>
                 ))}
               </tbody>

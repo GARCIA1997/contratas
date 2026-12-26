@@ -1,14 +1,11 @@
-import Link from "next/link";
-import { ArrowLeft, HandCoins, FilePlus2 } from "lucide-react";
+import { HandCoins, FilePlus2 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import type { TipoContrata } from "@prisma/client";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoneda } from "@/lib/utils";
 import { anclarFechaCliente } from "@/lib/fechas";
 import type { EventoHistorial } from "@/lib/contrata";
-import { rutas } from "@/lib/rutas";
 
 const TIPO_LABEL: Record<TipoContrata, string> = {
   SEMANAL: "Semanal",
@@ -30,28 +27,15 @@ function fecha(iso: string) {
 }
 
 export function HistorialView({
-  clienteId,
   nombre,
   eventos,
 }: {
-  clienteId: string;
   nombre: string;
   eventos: EventoUI[];
 }) {
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href={rutas.cliente(clienteId)}>
-          <ArrowLeft className="size-4" /> Volver
-        </Link>
-      </Button>
-
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">
-          Historial completo
-        </h1>
-        <p className="text-sm text-muted-foreground">{nombre}</p>
-      </div>
+      <p className="text-sm text-muted-foreground">{nombre}</p>
 
       {eventos.length === 0 ? (
         <Card>

@@ -68,13 +68,13 @@ export function ComparaContratas({ revision, clave }: { revision: string; clave:
       {abierto && contenedor &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-space-sm sm:p-4"
             onClick={(e) => e.target === e.currentTarget && setAbierto(false)}
             role="dialog"
             aria-modal="true"
             aria-label="Comparar contratas"
           >
-            <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-surface-container-low p-space-lg shadow-2xl">
+            <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-surface-container-low p-space-md shadow-2xl sm:p-space-lg">
               <div className="mb-space-md flex items-start justify-between gap-3">
                 <div>
                   <h2 className="font-headline-sm text-on-surface">Comparar contratas</h2>

@@ -9,6 +9,7 @@ import { Phone, MessageCircle, MapPin, Check, CalendarPlus, Search, X } from "lu
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { CLASE_BOTON_BARRA, NavAcciones } from "@/components/nav-bar";
 import { Button } from "@/components/ui/button";
 import { Popup } from "@/components/ui/popup";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -350,16 +351,12 @@ export default function RutaDelDiaPage() {
       {/* Sin saludo: Ruta es la pantalla que se usa de pie en la calle y
           cada renglón de arriba empuja las paradas fuera de la vista. El
           saludo ya está en Inicio, que es donde tiene sentido. */}
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-bold tracking-tight">
-          {vista === "COBRAR" ? "Ruta de cobro de hoy" : "Contratas por entregar"}
-        </h1>
-        <Button variant="outline" size="sm" asChild>
-          <Link href="/citas/nueva">
-            <CalendarPlus className="size-4" /> Agendar
-          </Link>
-        </Button>
-      </div>
+      <NavAcciones>
+        <Link href="/citas/nueva" title="Agendar cita" className={CLASE_BOTON_BARRA}>
+          <CalendarPlus />
+          <span className="sr-only">Agendar cita</span>
+        </Link>
+      </NavAcciones>
 
       <SegmentedControl
         value={vista}
@@ -454,13 +451,12 @@ export default function RutaDelDiaPage() {
                   {/* Encabezado de sección: pegajoso para que al recorrer
                       una semana larga siga a la vista de qué semana y de
                       cuánto dinero se está hablando. */}
-                  {/* El offset se pega justo debajo del AppHeader, que es
-                      `sticky top-0` con 0.75rem de padding + 3.5rem de alto
-                      (más el safe-area del notch). Con `top-2` el
-                      encabezado de sección se metía DEBAJO de la barra y no
-                      se veía. z-10 < z-40 del header, para que sea la barra
-                      la que quede encima. */}
-                  <div className="sticky top-[calc(env(safe-area-inset-top)+4.75rem)] z-10 flex items-center justify-between gap-2 rounded-full border border-border/60 bg-background/80 px-3 py-1.5 backdrop-blur">
+                  {/* El offset se pega justo debajo de la NavBar: `sticky
+                      top-0` con 3.5rem de alto, más el safe-area del notch.
+                      Con `top-2` el encabezado de sección se metía DEBAJO de
+                      la barra y no se veía. z-10 < z-40 de la barra, para
+                      que sea ella la que quede encima. */}
+                  <div className="sticky top-[calc(env(safe-area-inset-top)+3.75rem)] z-10 flex items-center justify-between gap-2 rounded-full border border-border/60 bg-background/80 px-3 py-1.5 backdrop-blur">
                     {/* Sin `capitalize`: pondría mayúscula a cada palabra
                         ("31 Ago – 6 Sep · 8 Entregas") y en español los
                         meses van en minúscula. */}

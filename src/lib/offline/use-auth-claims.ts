@@ -14,6 +14,7 @@ type Resultado =
   | { ready: false }
   | {
       ready: true;
+      userId: null;
       ownerId: null;
       esAdmin: false;
       nombre: null;
@@ -22,6 +23,8 @@ type Resultado =
     }
   | {
       ready: true;
+      /** La persona, no su espacio (`ownerId`). */
+      userId: string;
       ownerId: string;
       esAdmin: boolean;
       nombre: string | null;
@@ -71,6 +74,7 @@ export function useAuthClaims(): Resultado {
   if (status === "authenticated" && session?.user?.id) {
     return {
       ready: true,
+      userId: session.user.id,
       // Espacio efectivo: los datos locales (Dexie) y las queries se
       // scopean al espacio del dueño, igual que el servidor.
       ownerId: session.user.ownerId || session.user.id,
@@ -89,6 +93,7 @@ export function useAuthClaims(): Resultado {
   if (cachedLoaded && offline && claimsSonVigentes(cached)) {
     return {
       ready: true,
+      userId: cached!.userId,
       ownerId: cached!.ownerId ?? cached!.userId,
       esAdmin: cached!.rol === "ADMIN",
       nombre: cached!.nombre,
@@ -105,5 +110,5 @@ export function useAuthClaims(): Resultado {
     return { ready: false };
   }
 
-  return { ready: true, ownerId: null, esAdmin: false, nombre: null, email: null, offline };
+  return { ready: true, userId: null, ownerId: null, esAdmin: false, nombre: null, email: null, offline };
 }

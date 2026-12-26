@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, FileBarChart } from "lucide-react";
+import { FileBarChart } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,21 +39,10 @@ export default function EstadoResultadosPage() {
 
   return (
     <div className="space-y-4">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href="/">
-          <ArrowLeft className="size-4" /> Inicio
-        </Link>
-      </Button>
-
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">
-          Estado de resultados
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Cómo va el negocio: qué hay en la calle, qué entró y de dónde viene
-          la ganancia.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Cómo va el negocio: qué hay en la calle, qué entró y de dónde viene
+        la ganancia.
+      </p>
 
       {claims.ready && !esAdmin ? (
         <Card>

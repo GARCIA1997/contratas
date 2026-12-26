@@ -6,20 +6,23 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { ArrowLeft, BellRing, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { BellRing, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getConfiguracion } from "@/lib/offline/repo";
 import { linkWhatsApp } from "@/lib/whatsapp";
 import { mensajeRecordatorioAbono } from "@/lib/mensajes-whatsapp";
+import { FilaRegistro } from "@/components/fila-registro";
+import { CLASE_BOTON_BARRA } from "@/components/nav-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { FechaInput } from "@/components/ui/fecha-input";
 import { Label } from "@/components/ui/label";
-import { formatMoneda } from "@/lib/utils";
+import { cn, formatMoneda } from "@/lib/utils";
 import { enqueue } from "@/lib/offline/queue";
 import { syncDeudores } from "@/lib/offline/sync";
 import { rutas } from "@/lib/rutas";
+import { useCerrarHacia } from "@/lib/use-navegacion";
 import { avisar, confirmar } from "@/lib/dialogo";
 import { CobranzaPanel } from "./cobranza-panel";
 
@@ -56,6 +59,7 @@ export function DeudorDetalle({
   ownerId?: string | null;
 }) {
   const router = useRouter();
+  const cerrarHacia = useCerrarHacia();
   const abonos = deudor.abonos;
   const saldo = deudor.saldoActual;
   const config = useLiveQuery(
@@ -140,7 +144,7 @@ export function DeudorDetalle({
       // Dexie sigue teniendo el registro hasta el próximo sync — sin esto
       // la lista de deudores lo seguía mostrando hasta un refresh manual.
       if (ownerId) await syncDeudores(ownerId);
-      router.push("/deudores");
+      cerrarHacia("/deudores");
       router.refresh();
     } else {
       void avisar("No se pudo eliminar.");
@@ -149,31 +153,33 @@ export function DeudorDetalle({
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <div className="flex items-center justify-between">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/deudores">
-            <ArrowLeft className="size-4" /> Volver
-          </Link>
-        </Button>
-        {esAdmin && (
-          <div className="flex gap-1">
-            <Button variant="outline" size="sm" asChild>
-              <Link href={rutas.deudorEditar(deudor.id)}>
-                <Pencil className="size-4" /> Editar
-              </Link>
-            </Button>
-            <Button variant="destructive" size="sm" onClick={eliminar}>
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        )}
-      </div>
-
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{deudor.nombre}</h1>
-        {deudor.notas && (
-          <p className="text-sm text-muted-foreground">{deudor.notas}</p>
-        )}
+        <h2 className="text-2xl font-bold tracking-tight">{deudor.nombre}</h2>
+        <FilaRegistro
+          acciones={
+            esAdmin && (
+              <>
+                <Link href={rutas.deudorEditar(deudor.id)} title="Editar" className={CLASE_BOTON_BARRA}>
+                  <Pencil />
+                  <span className="sr-only">Editar deudor</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={eliminar}
+                  title="Eliminar"
+                  className={cn(CLASE_BOTON_BARRA, "text-destructive hover:text-destructive")}
+                >
+                  <Trash2 />
+                  <span className="sr-only">Eliminar deudor</span>
+                </button>
+              </>
+            )
+          }
+        >
+          {deudor.notas && (
+            <p className="text-sm text-muted-foreground">{deudor.notas}</p>
+          )}
+        </FilaRegistro>
       </div>
 
       <Card>

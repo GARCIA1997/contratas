@@ -7,7 +7,6 @@ import { AgendarForm } from "@/components/citas/agendar-form";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
 import { getCita, getClientes } from "@/lib/offline/repo";
 import { anclarFechaCliente } from "@/lib/fechas";
-import { rutas } from "@/lib/rutas";
 import { useRegistroParams } from "@/lib/use-registro-params";
 
 export default function EditarCitaPage() {
@@ -56,7 +55,6 @@ export default function EditarCitaPage() {
           .slice(0, 10),
         notas: cita.notas,
       }}
-      volverHref={rutas.cliente(cita.clienteId)}
     />
   );
 }

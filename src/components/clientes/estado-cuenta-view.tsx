@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import type { TipoContrata } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -119,16 +119,7 @@ export function EstadoCuentaView({
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href={rutas.cliente(cliente.id)}>
-          <ArrowLeft className="size-4" /> Volver
-        </Link>
-      </Button>
-
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Estado de cuenta</h1>
-        <p className="text-sm text-muted-foreground">{cliente.nombre}</p>
-      </div>
+      <p className="text-sm text-muted-foreground">{cliente.nombre}</p>
 
       <Card>
         <CardContent className="grid grid-cols-2 gap-3 p-4 text-center sm:grid-cols-3">

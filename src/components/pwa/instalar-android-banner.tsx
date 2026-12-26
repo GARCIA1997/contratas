@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { esPantallaRaiz } from "@/lib/navegacion";
+import { cn } from "@/lib/utils";
 import {
   esAndroid,
   estadoInstalador,
@@ -62,6 +65,8 @@ export function InstalarAndroidBanner() {
     return suscribirseAInstalador(() => setEstado(estadoInstalador()));
   }, []);
 
+  const conTabBar = esPantallaRaiz(usePathname());
+
   const mostrar =
     montado && visible && esAndroid() && estado.instalable && !estado.instalada;
 
@@ -87,7 +92,11 @@ export function InstalarAndroidBanner() {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-24 z-50 px-4 md:hidden">
+    <div className={cn(
+        "fixed inset-x-0 z-50 px-4 md:hidden",
+        conTabBar ? "bottom-24" : "bottom-[calc(env(safe-area-inset-bottom)+1rem)]"
+      )}
+    >
       <div className="glass mx-auto flex max-w-lg items-center gap-3 rounded-2xl px-4 py-3 shadow-[0_8px_32px_-8px_rgba(0,0,0,0.25)]">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
           <Download className="size-5" />

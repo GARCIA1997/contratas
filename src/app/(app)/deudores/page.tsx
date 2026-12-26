@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Button } from "@/components/ui/button";
+import { CLASE_BOTON_BARRA, NavAcciones } from "@/components/nav-bar";
 import { Card, CardContent } from "@/components/ui/card";
 import { DeudoresLista } from "@/components/deudores/deudores-lista";
 import { formatMoneda } from "@/lib/utils";
@@ -22,16 +22,14 @@ export default function DeudoresPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Deudores</h1>
-        {esAdmin && (
-          <Button asChild size="sm">
-            <Link href="/deudores/nuevo">
-              <Plus className="size-4" /> Nuevo
-            </Link>
-          </Button>
-        )}
-      </div>
+      {esAdmin && (
+        <NavAcciones>
+          <Link href="/deudores/nuevo" title="Nuevo deudor" className={CLASE_BOTON_BARRA}>
+            <Plus />
+            <span className="sr-only">Nuevo deudor</span>
+          </Link>
+        </NavAcciones>
+      )}
 
       <Card>
         <CardContent className="flex items-center justify-between p-4">

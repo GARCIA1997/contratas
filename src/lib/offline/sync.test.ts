@@ -3,10 +3,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 // Un `db` truthy mínimo: basta para que cada sync* llegue hasta el fetch.
 // La respuesta se simula como no-ok, así que todas retornan justo después
 // sin tocar Dexie — lo que se mide aquí es cuántas veces sale a la red.
-vi.mock("@/lib/offline/db", () => ({ db: {} }));
+vi.mock("@/lib/offline/db", () => ({
+  // `notificaciones` sube primero lo leído sin señal: aquí no hay nada pendiente.
+  db: { notificaciones: { filter: () => ({ primaryKeys: async () => [] }) } },
+}));
 
-/** Un syncAll completo son estas cinco peticiones. */
-const PETICIONES_POR_SYNC = 5;
+/** Un syncAll completo son estas seis peticiones. */
+const PETICIONES_POR_SYNC = 6;
 
 function fingirRed(effectiveType: string, onLine = true) {
   Object.defineProperty(navigator, "onLine", { value: onLine, configurable: true });

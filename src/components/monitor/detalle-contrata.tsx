@@ -66,13 +66,13 @@ export function DetalleContrata({ id }: { id: string }) {
       {abierto && contenedor &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-space-sm sm:p-4"
             onClick={(e) => e.target === e.currentTarget && cerrar()}
             role="dialog"
             aria-modal="true"
             aria-label="Detalle de contrata"
           >
-            <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-surface-container-low p-space-lg shadow-2xl">
+            <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-surface-container-low p-space-md shadow-2xl sm:p-space-lg">
               <div className="mb-space-md flex items-start justify-between gap-3">
                 <div>
                   <h2 className="font-headline-sm text-on-surface">{datos ? datos.contrata.cliente.nombre : "Detalle de contrata"}</h2>
@@ -95,7 +95,7 @@ export function DetalleContrata({ id }: { id: string }) {
                 <>
                   <Resumen datos={datos} />
                   <h3 className="mb-1 mt-space-md font-label-md text-label-md uppercase tracking-wider text-outline">Cuotas</h3>
-                  <table className="w-full table-fixed text-left font-body-sm text-body-sm">
+                  <table className="tabla-apilada w-full table-fixed text-left font-body-sm text-body-sm">
                     <thead>
                       <tr className="bg-surface-container-lowest font-label-xs text-label-xs uppercase tracking-wider text-outline">
                         <th className="w-8 rounded-l px-2 py-2">#</th>
@@ -230,12 +230,12 @@ function FilaCuota({ pago, abono, bloqueada, onCorregido }: { pago: Pago; abono:
 
   return (
     <tr className={exceso ? "bg-error-container/20" : pago.destacada ? "bg-tertiary-container/20" : ""}>
-      <td className="px-2 py-1.5 text-on-surface-variant">{pago.numeroCuota}</td>
-      <td className="px-2 py-1.5 text-on-surface-variant">
+      <td data-etiqueta="Cuota" className="px-2 py-1.5 text-on-surface-variant">{pago.numeroCuota}</td>
+      <td data-etiqueta="Fecha" className="px-2 py-1.5 text-on-surface-variant">
         {dia(pago.fechaProgramada)}
         {pago.fechaPago && <span className="block font-label-xs text-label-xs text-outline">pagó {fechaHora(pago.fechaPago)}</span>}
       </td>
-      <td className="px-2 py-1.5">
+      <td data-etiqueta="Estado" className="px-2 py-1.5">
         {exceso ? (
           <span className="text-error">De más ({(pago.montoAbonado / abono).toFixed(1)}×)</span>
         ) : pago.pagado ? (
@@ -246,8 +246,8 @@ function FilaCuota({ pago, abono, bloqueada, onCorregido }: { pago: Pago; abono:
           <span className="text-on-surface-variant">Pendiente</span>
         )}
       </td>
-      <td className={`px-2 py-1.5 text-right font-code-sm text-code-sm ${exceso ? "text-error" : "text-on-surface"}`}>{dinero(pago.montoAbonado)}</td>
-      <td className="px-2 py-1">
+      <td data-etiqueta="Abonado" className={`px-2 py-1.5 text-right font-code-sm text-code-sm ${exceso ? "text-error" : "text-on-surface"}`}>{dinero(pago.montoAbonado)}</td>
+      <td data-etiqueta="Corregir a" className="px-2 py-1">
         {bloqueada ? (
           <span className="text-outline">—</span>
         ) : (
@@ -315,7 +315,7 @@ function Movimientos({ datos }: { datos: DetalleContrataMonitor }) {
     firmas.set(f, (firmas.get(f) ?? 0) + 1);
   }
   return (
-    <table className="w-full text-left font-body-sm text-body-sm">
+    <table className="tabla-apilada w-full text-left font-body-sm text-body-sm">
       <thead>
         <tr className="bg-surface-container-lowest font-label-xs text-label-xs uppercase tracking-wider text-outline">
           <th className="rounded-l px-2 py-2">Fecha</th>
@@ -330,16 +330,16 @@ function Movimientos({ datos }: { datos: DetalleContrataMonitor }) {
           const repetido = (firmas.get(`${o.creadoEn.slice(0, 16)}|${o.titulo}|${o.cuota}|${o.monto}`) ?? 0) > 1;
           return (
             <tr key={o.id} className={repetido ? "bg-error-container/20" : ""}>
-              <td className="whitespace-nowrap px-2 py-1.5 font-code-sm text-code-sm text-on-surface-variant">{fechaHora(o.creadoEn)}</td>
-              <td className="px-2 py-1.5 text-on-surface">
+              <td data-etiqueta="Fecha" className="whitespace-nowrap px-2 py-1.5 font-code-sm text-code-sm text-on-surface-variant">{fechaHora(o.creadoEn)}</td>
+              <td data-etiqueta="Movimiento" className="px-2 py-1.5 text-on-surface">
                 {o.titulo}
                 {o.cuota ? ` · cuota ${o.cuota}` : ""}
                 {repetido && <span className="ml-1 text-error">(repetido)</span>}
                 {!o.completada && <span className="ml-1 text-tertiary">(no terminó)</span>}
               </td>
-              <td className="px-2 py-1.5 text-on-surface-variant">{etiquetaOrigenCliente(o.origen) ?? <span className="text-outline">app anterior</span>}</td>
-              <td className="px-2 py-1.5 text-right font-code-sm text-code-sm text-on-surface">{o.monto !== null ? dinero(o.monto) : "—"}</td>
-              <td className="px-2 py-1.5 font-code-sm text-code-sm text-on-surface-variant">
+              <td data-etiqueta="Desde" className="px-2 py-1.5 text-on-surface-variant">{etiquetaOrigenCliente(o.origen) ?? <span className="text-outline">app anterior</span>}</td>
+              <td data-etiqueta="Monto" className="px-2 py-1.5 text-right font-code-sm text-code-sm text-on-surface">{o.monto !== null ? dinero(o.monto) : "—"}</td>
+              <td data-etiqueta="Cuotas después" className="px-2 py-1.5 font-code-sm text-code-sm text-on-surface-variant">
                 {o.despues
                   ? Object.entries(o.despues)
                       .filter(([, m]) => m > 0)

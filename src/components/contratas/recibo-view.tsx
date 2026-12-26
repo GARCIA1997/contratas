@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import type { TipoContrata } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -107,19 +107,10 @@ export function ReciboView({
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href={rutas.contrata(contrata.id)}>
-          <ArrowLeft className="size-4" /> Volver
-        </Link>
-      </Button>
-
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Recibo de pago</h1>
-        <p className="text-sm text-muted-foreground">
-          {contrata.clienteNombre} ·{" "}
-          {TIPO_LABEL[contrata.tipo]}
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        {contrata.clienteNombre} ·{" "}
+        {TIPO_LABEL[contrata.tipo]}
+      </p>
 
       <Card>
         <CardContent className="space-y-3 p-4">

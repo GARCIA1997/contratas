@@ -3,29 +3,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { NavegacionMovil } from "@/components/monitor/barra-movil";
+import { CerrarSesionMonitor } from "@/components/monitor/cerrar-sesion";
+import { SECCIONES } from "@/lib/monitor/navegacion";
 import { cn } from "@/lib/utils";
 
 /**
- * Armazón del monitor (barra lateral + barra superior). Marcado y clases
- * copiados del HTML que exporta Stitch; aquí solo se conectan los enlaces,
- * el selector de periodo (?rango=) y el refresco automático.
- *
- * En celular (< lg) la barra lateral es un cajón que se abre con el botón
- * de menú, y la barra superior se acomoda en dos renglones.
+ * Armazón del monitor. En escritorio (lg), barra lateral + barra superior,
+ * con el marcado y clases del HTML que exporta Stitch. Por debajo de lg, la
+ * misma navegación que la app (ver NavegacionMovil), con el periodo y la
+ * búsqueda dentro del contenido de las pantallas que los usan.
  */
-
-const NAV = [
-  { href: "/monitor", icono: "dashboard", texto: "Resumen" },
-  { href: "/monitor/errores", icono: "error_outline", texto: "Errores" },
-  { href: "/monitor/actividad", icono: "pulse_alert", texto: "Actividad" },
-  { href: "/monitor/usuarios", icono: "group", texto: "Usuarios" },
-  { href: "/monitor/negocio", icono: "payments", texto: "Negocio" },
-  { href: "/monitor/calidad", icono: "fact_check", texto: "Calidad" },
-  { href: "/monitor/whatsapp", icono: "chat", texto: "WhatsApp" },
-  { href: "/monitor/beneficiarios", icono: "group_add", texto: "Beneficiarios" },
-  { href: "/monitor/funciones", icono: "toggle_on", texto: "Funciones" },
-];
 
 const RANGOS = [
   { valor: "hoy", texto: "Hoy" },
@@ -59,10 +47,8 @@ export function MonitorShell({
   const [actualizado, setActualizado] = useState(() => Date.now());
   const [ahora, setAhora] = useState(() => Date.now());
   const [busqueda, setBusqueda] = useState(params.get("q") ?? "");
-  const [menuAbierto, setMenuAbierto] = useState(false);
-
-  // Al navegar desde el cajón (celular), se cierra solo.
-  useEffect(() => setMenuAbierto(false), [pathname]);
+  const seccion = SECCIONES.find((x) => x.href === pathname);
+  const enRegistro = params.has("id") || params.has("cuenta");
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -94,26 +80,17 @@ export function MonitorShell({
     const p = new URLSearchParams(params.toString());
     if (q) p.set("q", q);
     else p.delete("q");
-    router.push(`${destino}?${p.toString()}`);
+    const url = `${destino}?${p.toString()}`;
+    // Filtrar la misma pantalla no es entrar a otra: "atrás" sale de ella.
+    if (destino === pathname) router.replace(url);
+    else router.push(url);
   }
 
   const minutos = Math.floor((ahora - actualizado) / 60_000);
 
   return (
     <>
-      {menuAbierto && (
-        <div
-          aria-hidden
-          onClick={() => setMenuAbierto(false)}
-          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
-        />
-      )}
-      <aside
-        className={cn(
-          "fixed left-0 top-0 z-50 flex h-full w-64 flex-col justify-between overflow-y-auto bg-surface-container-low p-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-transform lg:translate-x-0",
-          menuAbierto ? "translate-x-0" : "-translate-x-full"
-        )}
-      >
+      <aside className="fixed left-0 top-0 z-50 hidden h-full w-64 flex-col justify-between overflow-y-auto bg-surface-container-low p-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] lg:flex">
         <div className="flex flex-col gap-space-md">
           <div className="flex items-center gap-space-sm px-space-xs py-space-xs">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -134,7 +111,7 @@ export function MonitorShell({
             </div>
           </div>
           <nav className="mt-space-sm flex flex-col gap-space-xs">
-            {NAV.map((n) => {
+            {SECCIONES.map((n) => {
               const activo = n.href === "/monitor" ? pathname === "/monitor" : pathname.startsWith(n.href);
               return (
                 <Link
@@ -151,14 +128,11 @@ export function MonitorShell({
           </nav>
         </div>
         <div className="flex flex-col gap-space-xs pt-space-md">
-          <button
-            type="button"
-            onClick={() => signOut({ callbackUrl: "/monitor/login" })}
-            className={cn("flex items-center gap-space-sm px-space-sm py-space-sm text-left", INACTIVO)}
-          >
-            <span className="material-symbols-outlined text-[18px]">logout</span>
-            <span>Cerrar sesión</span>
-          </button>
+          <Link href="/config" className={cn("flex items-center gap-space-sm px-space-sm py-space-sm", INACTIVO)}>
+            <span className="material-symbols-outlined text-[18px]">arrow_back</span>
+            <span>Volver a Kredired</span>
+          </Link>
+          <CerrarSesionMonitor className={cn("flex items-center gap-space-sm px-space-sm py-space-sm text-left", INACTIVO)} />
           <div className="flex items-center justify-between rounded-lg bg-surface-container px-space-sm py-space-sm">
             <div className="flex items-center gap-space-xs">
               <span className="relative flex h-2 w-2">
@@ -180,17 +154,9 @@ export function MonitorShell({
       </aside>
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 bg-surface/80 shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl">
+        <header className="sticky top-0 z-30 hidden bg-surface/80 shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl lg:block">
           <div className="flex w-full flex-wrap items-center justify-between gap-space-sm px-margin py-space-sm lg:h-16 lg:flex-nowrap lg:gap-space-md lg:px-margin-desktop lg:py-0">
             <div className="flex items-center gap-space-sm lg:gap-space-lg">
-              <button
-                type="button"
-                onClick={() => setMenuAbierto(true)}
-                aria-label="Abrir menú"
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-container text-on-surface-variant lg:hidden"
-              >
-                <span className="material-symbols-outlined text-[20px]">menu</span>
-              </button>
               <div className="hidden items-center gap-space-xs rounded-full bg-surface-container px-space-sm py-space-xs md:flex">
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-secondary opacity-75" />
@@ -200,34 +166,10 @@ export function MonitorShell({
                   {minutos < 1 ? "Actualizado hace un momento" : `Actualizado hace ${minutos} min`}
                 </span>
               </div>
-              <div className="flex items-center rounded-lg bg-surface-container p-space-xs">
-                {RANGOS.map((r) => (
-                  <Link
-                    key={r.valor}
-                    href={conRango(r.valor)}
-                    className={cn(
-                      "rounded px-space-sm py-space-xs font-body-sm text-body-sm transition-colors",
-                      rango === r.valor
-                        ? "bg-surface-container-high font-medium text-on-surface"
-                        : "text-on-surface-variant hover:text-on-surface"
-                    )}
-                  >
-                    {r.texto}
-                  </Link>
-                ))}
-              </div>
+              <SelectorRango rango={rango} enlace={conRango} />
             </div>
             <div className="flex w-full items-center gap-space-sm sm:w-auto lg:gap-space-md">
-              <form onSubmit={buscar} className="relative flex flex-1 items-center sm:flex-none">
-                <span className="material-symbols-outlined absolute left-space-sm text-[18px] text-outline">search</span>
-                <input
-                  value={busqueda}
-                  onChange={(e) => setBusqueda(e.target.value)}
-                  className="h-9 w-full rounded-lg bg-surface-container-lowest sm:w-64 pl-8 pr-3 font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary"
-                  placeholder="Buscar en la actividad…"
-                  type="text"
-                />
-              </form>
+              <Buscador valor={busqueda} onCambio={setBusqueda} onBuscar={buscar} className="sm:w-64" />
               <button
                 type="button"
                 onClick={refrescar}
@@ -248,10 +190,70 @@ export function MonitorShell({
             </div>
           </div>
         </header>
-        <main className="relative w-full bg-surface px-margin lg:px-margin-desktop">
-          <div className="flex w-full flex-col gap-space-lg py-space-md">{children}</div>
-        </main>
+        <NavegacionMovil onRefrescar={refrescar}>
+          <main className="relative w-full bg-surface px-margin lg:px-margin-desktop">
+            {!enRegistro && (seccion?.conRango || seccion?.conBusqueda) && (
+              <div className="flex flex-col gap-space-sm pt-space-sm lg:hidden">
+                {seccion.conRango && <SelectorRango rango={rango} enlace={conRango} />}
+                {seccion.conBusqueda && <Buscador valor={busqueda} onCambio={setBusqueda} onBuscar={buscar} />}
+              </div>
+            )}
+            <div className="flex w-full flex-col gap-space-md py-space-md lg:gap-space-lg">{children}</div>
+          </main>
+        </NavegacionMovil>
       </div>
     </>
+  );
+}
+
+/** Periodo de los datos. En celular ocupa todo el ancho, como control segmentado. */
+function SelectorRango({ rango, enlace }: { rango: string; enlace: (valor: string) => string }) {
+  return (
+    <div className="flex items-center rounded-lg bg-surface-container p-space-xs">
+      {RANGOS.map((r) => (
+        <Link
+          key={r.valor}
+          href={enlace(r.valor)}
+          replace
+          className={cn(
+            "flex-1 rounded px-space-sm py-space-sm text-center font-body-sm text-body-sm transition-colors lg:flex-none lg:py-space-xs",
+            rango === r.valor
+              ? "bg-surface-container-high font-medium text-on-surface"
+              : "text-on-surface-variant hover:text-on-surface"
+          )}
+        >
+          {r.texto}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function Buscador({
+  valor,
+  onCambio,
+  onBuscar,
+  className,
+}: {
+  valor: string;
+  onCambio: (v: string) => void;
+  onBuscar: (e: React.FormEvent) => void;
+  className?: string;
+}) {
+  return (
+    <form onSubmit={onBuscar} className="relative flex items-center">
+      <span className="material-symbols-outlined absolute left-space-sm text-[18px] text-outline">search</span>
+      <input
+        value={valor}
+        onChange={(e) => onCambio(e.target.value)}
+        className={cn(
+          "h-10 w-full rounded-lg bg-surface-container-lowest pl-8 pr-3 font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary lg:h-9",
+          className
+        )}
+        placeholder="Buscar…"
+        type="search"
+        enterKeyHint="search"
+      />
+    </form>
   );
 }

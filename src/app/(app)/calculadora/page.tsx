@@ -22,15 +22,10 @@ export default function CalculadoraPage() {
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">
-          Calculadora de préstamo
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Simula un préstamo sin crear nada — útil para cotizar antes de
-          registrar la contrata.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Simula un préstamo sin crear nada — útil para cotizar antes de
+        registrar la contrata.
+      </p>
 
       <CalculadoraPrestamo
         cuotasPorDefecto={config?.cuotasPorDefecto ?? CONFIG_DEFAULTS.cuotasPorDefecto}

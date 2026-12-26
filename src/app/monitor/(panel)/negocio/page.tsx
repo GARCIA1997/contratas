@@ -37,7 +37,7 @@ function Cobranza({
   const ancho = 800 / dias.length;
   const cada = Math.max(1, Math.ceil(dias.length / 8));
   return (
-    <svg className="h-64 w-full" preserveAspectRatio="none" viewBox="0 0 820 240">
+    <svg className="h-64 w-full min-w-[640px]" preserveAspectRatio="none" viewBox="0 0 820 240">
       {[0, 0.25, 0.5, 0.75].map((f) => (
         <line key={f} stroke="#2e3544" strokeDasharray="4 4" strokeWidth="0.75" x1="10" x2="810" y1={20 + f * 190} y2={20 + f * 190} />
       ))}
@@ -124,7 +124,7 @@ export default async function NegocioPage({ searchParams }: { searchParams: { ra
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-space-sm sm:gap-3.5 lg:grid-cols-3 xl:grid-cols-6">
         <KpiSimple titulo="Cartera activa" icono="account_balance" valor={dineroCorto(n.cartera)} pie={`${numero(n.contratasActivas)} contratas por cobrar`} tono="text-secondary" />
         <KpiSimple titulo="Capital prestado" icono="savings" valor={dineroCorto(n.capitalActivo)} pie="en contratas activas" />
         <KpiSimple titulo="Intereses por cobrar" icono="trending_up" valor={dineroCorto(n.interesesPorCobrar)} pie="ganancia dentro de la cartera" tono="text-primary" />
@@ -151,7 +151,10 @@ export default async function NegocioPage({ searchParams }: { searchParams: { ra
               </span>
             </div>
           </div>
-          <Cobranza cobrado={n.cobradoPorDia} esperado={n.esperadoPorDia} />
+          {/* Se desliza en celular: comprimida no se leen las fechas. */}
+          <div className="overflow-x-auto">
+            <Cobranza cobrado={n.cobradoPorDia} esperado={n.esperadoPorDia} />
+          </div>
           <div className="mt-space-sm grid grid-cols-2 gap-space-sm md:grid-cols-4">
             <Dato etiqueta="Cumplimiento" valor={pct(cumplimiento)} tono={cumplimiento !== null && cumplimiento >= 80 ? "text-secondary" : "text-tertiary"} />
             <Dato etiqueta="Pagos registrados" valor={numero(n.cobranza.pagos)} />
@@ -255,7 +258,7 @@ export default async function NegocioPage({ searchParams }: { searchParams: { ra
           <Vacio texto="Sin datos." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left">
+            <table className="tabla-apilada w-full text-left">
               <thead>
                 <tr className="bg-surface-container-lowest font-label-xs text-label-xs uppercase tracking-wider text-outline">
                   <th className="rounded-l px-2.5 py-2">Usuario</th>
@@ -273,7 +276,7 @@ export default async function NegocioPage({ searchParams }: { searchParams: { ra
                   const part = n.cartera > 0 ? (u.cartera / n.cartera) * 100 : 0;
                   return (
                     <tr key={u.id} className="transition-colors hover:bg-surface-container/60">
-                      <td className="px-2.5 py-2.5">
+                      <td className="fila-titulo px-2.5 py-2.5">
                         <div className="flex items-center gap-2.5">
                           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-variant font-label-sm text-label-sm font-semibold text-on-surface">
                             {iniciales(u.nombre)}
@@ -284,13 +287,13 @@ export default async function NegocioPage({ searchParams }: { searchParams: { ra
                           </div>
                         </div>
                       </td>
-                      <td className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{numero(u.activas)}</td>
-                      <td className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{dinero(u.cartera)}</td>
-                      <td className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface-variant">{dinero(u.vencido)}</td>
-                      <td className={cn("px-2 py-2.5 text-right font-code-sm text-code-sm font-semibold", claseMora(u.mora))}>{pct(u.mora)}</td>
-                      <td className="px-2 py-2.5 text-right font-code-sm text-code-sm text-secondary">{dinero(u.cobrado)}</td>
-                      <td className="px-2 py-2.5 text-right font-code-sm text-code-sm text-primary">{dinero(u.entregado)}</td>
-                      <td className="w-40 px-2.5 py-2.5">
+                      <td data-etiqueta="Activas" className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{numero(u.activas)}</td>
+                      <td data-etiqueta="Cartera" className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{dinero(u.cartera)}</td>
+                      <td data-etiqueta="Vencido" className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface-variant">{dinero(u.vencido)}</td>
+                      <td data-etiqueta="Mora" className={cn("px-2 py-2.5 text-right font-code-sm text-code-sm font-semibold", claseMora(u.mora))}>{pct(u.mora)}</td>
+                      <td data-etiqueta="Cobrado" className="px-2 py-2.5 text-right font-code-sm text-code-sm text-secondary">{dinero(u.cobrado)}</td>
+                      <td data-etiqueta="Entregado" className="px-2 py-2.5 text-right font-code-sm text-code-sm text-primary">{dinero(u.entregado)}</td>
+                      <td data-etiqueta="Participación" className="w-40 px-2.5 py-2.5">
                         <div className="flex items-center gap-space-sm">
                           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-container-lowest">
                             <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(1, part)}%` }} />
@@ -319,7 +322,7 @@ export default async function NegocioPage({ searchParams }: { searchParams: { ra
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left">
+            <table className="tabla-apilada w-full text-left">
               <thead>
                 <tr className="bg-surface-container-lowest font-label-xs text-label-xs uppercase tracking-wider text-outline">
                   <th className="rounded-l px-2.5 py-2">Usuario</th>
@@ -334,13 +337,13 @@ export default async function NegocioPage({ searchParams }: { searchParams: { ra
               <tbody className="font-body-sm text-body-sm">
                 {n.anomalas.map((a) => (
                   <tr key={a.id} className="transition-colors hover:bg-surface-container/60">
-                    <td className="px-2.5 py-2.5 text-on-surface">{a.espacio ?? "—"}</td>
-                    <td className="px-2 py-2.5 text-on-surface">{a.cliente}</td>
-                    <td className="px-2 py-2.5 text-on-surface-variant">{a.tipo.toLowerCase()} · {a.numCuotas} pagos</td>
-                    <td className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{dinero(a.monto)}</td>
-                    <td className="px-2 py-2.5 text-right font-code-sm text-code-sm font-semibold text-error">{dinero(a.abono)}</td>
-                    <td className="px-2 py-2.5 text-right font-code-sm text-code-sm text-error">{dinero(a.abono * a.numCuotas)}</td>
-                    <td className="px-2.5 py-2.5 font-code-sm text-code-sm text-on-surface-variant">{fechaHora(a.creadoEn)}</td>
+                    <td data-etiqueta="Usuario" className="px-2.5 py-2.5 text-on-surface">{a.espacio ?? "—"}</td>
+                    <td className="fila-titulo px-2 py-2.5 text-on-surface">{a.cliente}</td>
+                    <td data-etiqueta="Tipo" className="px-2 py-2.5 text-on-surface-variant">{a.tipo.toLowerCase()} · {a.numCuotas} pagos</td>
+                    <td data-etiqueta="Prestado" className="px-2 py-2.5 text-right font-code-sm text-code-sm text-on-surface">{dinero(a.monto)}</td>
+                    <td data-etiqueta="Abono" className="px-2 py-2.5 text-right font-code-sm text-code-sm font-semibold text-error">{dinero(a.abono)}</td>
+                    <td data-etiqueta="Total a pagar" className="px-2 py-2.5 text-right font-code-sm text-code-sm text-error">{dinero(a.abono * a.numCuotas)}</td>
+                    <td data-etiqueta="Creada" className="px-2.5 py-2.5 font-code-sm text-code-sm text-on-surface-variant">{fechaHora(a.creadoEn)}</td>
                   </tr>
                 ))}
               </tbody>

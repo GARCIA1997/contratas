@@ -1,19 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { AppHeader } from "@/components/app-header";
+import { usePathname, useRouter } from "next/navigation";
 import { BottomNav } from "@/components/bottom-nav";
+import { NavBar } from "@/components/nav-bar";
 import { SidebarNav } from "@/components/sidebar-nav";
 import { OfflineBootstrap } from "@/components/offline/offline-bootstrap";
-import { ControlSync } from "@/components/offline/control-sync";
-import { CalculadoraBasicaBoton } from "@/components/calculadora/calculadora-basica-boton";
 import { OfflineToast } from "@/components/offline/offline-toast";
 import { InstalarAndroidBanner } from "@/components/pwa/instalar-android-banner";
-import { VersionBadge } from "@/components/version-badge";
 import { AbrirEnAppElegida } from "@/components/whatsapp/abrir-en-app-elegida";
 import { DialogoGlobal } from "@/components/ui/dialogo-global";
 import { useAuthClaims } from "@/lib/offline/use-auth-claims";
+import { esPantallaRaiz } from "@/lib/navegacion";
+import { cn } from "@/lib/utils";
 
 export default function AppLayout({
   children,
@@ -22,6 +21,7 @@ export default function AppLayout({
 }) {
   const claims = useAuthClaims();
   const router = useRouter();
+  const conTabBar = esPantallaRaiz(usePathname());
 
   const ownerId = claims.ready ? claims.ownerId : null;
 
@@ -52,15 +52,17 @@ export default function AppLayout({
       <AbrirEnAppElegida />
       <SidebarNav />
       <div className="min-w-0 flex-1">
-        <AppHeader />
-        <div className="mx-auto flex max-w-lg items-center justify-end gap-2 px-4 pt-2 md:max-w-3xl lg:max-w-5xl">
-          <CalculadoraBasicaBoton />
-          <ControlSync ownerId={ownerId} />
-          <VersionBadge />
-        </div>
-        <main className="mx-auto max-w-lg px-4 pb-32 pt-2 md:max-w-3xl md:pb-8 lg:max-w-5xl">
-          {children}
-        </main>
+        <NavBar ownerId={ownerId}>
+          <main
+            className={cn(
+              "mx-auto max-w-lg px-4 pt-2 md:max-w-3xl md:pb-8 lg:max-w-5xl",
+              // El hueco de abajo es para el tab bar; sin él sobraba media pantalla.
+              conTabBar ? "pb-32" : "pb-[calc(env(safe-area-inset-bottom)+2rem)]"
+            )}
+          >
+            {children}
+          </main>
+        </NavBar>
       </div>
       <BottomNav />
     </div>

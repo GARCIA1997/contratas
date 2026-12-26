@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
-import type { TipoContrata } from "@prisma/client";
+import type { TipoContrata, TipoNotificacion } from "@prisma/client";
 
 /**
  * Espejo local (IndexedDB) de los modelos de dominio. Es un solo store por
@@ -109,6 +109,21 @@ export type MetaLocal = {
   value: unknown;
 };
 
+/** Bandeja de avisos. Por persona (`userId`), no por espacio: dos cuentas del
+ *  mismo espacio pueden usar el mismo teléfono y reciben avisos distintos. */
+export type NotificacionLocal = {
+  id: string;
+  userId: string;
+  tipo: TipoNotificacion;
+  titulo: string;
+  cuerpo: string;
+  url: string;
+  leida: boolean;
+  creadaEn: string;
+  /** Se leyó en este teléfono y el servidor todavía no lo sabe. */
+  _porSubir?: boolean;
+};
+
 export type EstadoCitaLocal = "PENDIENTE" | "ENTREGADA" | "CANCELADA";
 export type TipoCitaLocal =
   | "NUEVA"
@@ -193,6 +208,7 @@ class KrediredDB extends Dexie {
   meta!: EntityTable<MetaLocal, "key">;
   writeQueue!: EntityTable<WriteQueueItem, "id">;
   citas!: EntityTable<CitaLocal, "id">;
+  notificaciones!: EntityTable<NotificacionLocal, "id">;
 
   constructor() {
     super("kredired-offline");
@@ -209,6 +225,7 @@ class KrediredDB extends Dexie {
     this.version(2).stores({
       citas: "id, ownerId, clienteId, [ownerId+estado+fechaEntrega]",
     });
+    this.version(3).stores({ notificaciones: "id, userId" });
   }
 }
 

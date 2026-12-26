@@ -75,7 +75,8 @@ export function GraficaActividad({ serie, porHora }: { serie: Punto[]; porHora: 
   const marcas = serie.length <= 1 ? [0] : [0, 0.17, 0.33, 0.5, 0.67, 0.83, 1].map((f) => Math.round(f * n));
 
   return (
-    <div className="relative h-72 w-full">
+    // Ancho mínimo: el SVG se estira y en celular aplastaba los textos.
+    <div className="relative h-72 w-full min-w-[640px]">
       <svg className="h-full w-full" preserveAspectRatio="none" viewBox="0 0 850 280">
         <defs>
           <linearGradient id="primaryAreaGrad" x1="0" x2="0" y1="0" y2="1">

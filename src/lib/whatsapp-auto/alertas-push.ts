@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { enviarAUsuarios } from "@/lib/push";
+import { notificar } from "@/lib/services/notificaciones";
 import { registrarBitacora } from "./bitacora";
 import { LATIDO_MAX_MS } from "./reglas";
 import { RECONEXIONES_ALERTA, eventosDeSesion } from "./sesion-alertas";
@@ -116,10 +116,8 @@ export async function incidentesGraves(ahora = new Date()): Promise<Incidente[]>
   return fuera;
 }
 
-type Enviar = (userIds: string[], payload: { title: string; body: string; url?: string }) => Promise<{ enviadas: number; deshabilitado: boolean }>;
-
-export async function avisarIncidentes(opts: { enviar?: Enviar; ahora?: Date } = {}) {
-  const enviar = opts.enviar ?? enviarAUsuarios;
+export async function avisarIncidentes(opts: { enviar?: typeof notificar; ahora?: Date } = {}) {
+  const enviar = opts.enviar ?? notificar;
   const incidentes = await incidentesGraves(opts.ahora);
   if (incidentes.length === 0) return { incidentes: 0, avisados: 0 };
 
@@ -131,9 +129,13 @@ export async function avisarIncidentes(opts: { enviar?: Enviar; ahora?: Date } =
       select: { id: true },
     });
     if (ya) continue;
-    const r = await enviar(admins, { title: inc.titulo, body: inc.cuerpo, url: "/monitor/whatsapp" });
-    // Sin push configurado no se marca como avisado: se avisará cuando lo esté.
-    if (r.deshabilitado) continue;
+    const r = await enviar(admins, {
+      tipo: "INCIDENTE_WHATSAPP",
+      clave: inc.clave,
+      title: inc.titulo,
+      body: inc.cuerpo,
+      url: "/monitor/whatsapp",
+    });
     await registrarBitacora({ tipo: "push_alerta", detalle: { clave: inc.clave, titulo: inc.titulo, enviadas: r.enviadas } });
     avisados++;
   }

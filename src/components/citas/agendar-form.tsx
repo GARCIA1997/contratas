@@ -2,10 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { coincideBusqueda } from "@/lib/texto";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowLeft, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import type { TipoCitaContrata } from "@/lib/citas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +18,7 @@ import { guardarOperacion } from "@/lib/offline/guardar";
 import { mensajeDeError } from "@/lib/offline/conexion";
 import { useIdempotencia } from "@/lib/offline/use-idempotencia";
 import { rutas } from "@/lib/rutas";
+import { useCerrarHacia, useVolver } from "@/lib/use-navegacion";
 
 export type ClienteOpcion = { id: string; nombre: string };
 
@@ -52,15 +51,14 @@ export function AgendarForm({
   clientes,
   clientePreseleccionado,
   inicial,
-  volverHref: volverHrefProp,
 }: {
   clientes: ClienteOpcion[];
   /** Si se agenda desde el perfil de un cliente: se omite el selector. */
   clientePreseleccionado?: ClienteOpcion;
   inicial?: CitaInicial;
-  volverHref?: string;
 }) {
-  const router = useRouter();
+  const cerrarHacia = useCerrarHacia();
+  const volver = useVolver();
   const idem = useIdempotencia();
   const claims = useAuthClaims();
   const ownerId = claims.ready ? claims.ownerId : null;
@@ -202,7 +200,7 @@ export function AgendarForm({
       idem.confirmado();
       if (r.enServidor && ownerId) await syncCitas(ownerId);
       // Sin señal el efecto local ya la dejó visible: igual que con señal.
-      if (reagendando || !r.enServidor) router.push(rutas.cliente(clienteId));
+      if (reagendando || !r.enServidor) cerrarHacia(rutas.cliente(clienteId));
       else setGuardada(true);
     } catch (e) {
       setError(mensajeDeError(e, reagendando ? "No se pudo guardar" : "No se pudo agendar"));
@@ -211,12 +209,10 @@ export function AgendarForm({
     }
   }
 
-  const volverHref = volverHrefProp ?? (clienteId ? rutas.cliente(clienteId) : "/ruta");
-
   if (guardada) {
     return (
       <div className="space-y-4 md:max-w-xl">
-        <h1 className="text-2xl font-bold tracking-tight">Cita agendada</h1>
+        <h2 className="text-2xl font-bold tracking-tight">Cita agendada</h2>
         <Card className="border-pagado/30">
           <CardContent className="space-y-2 p-4 text-sm">
             <p>
@@ -225,8 +221,8 @@ export function AgendarForm({
             </p>
           </CardContent>
         </Card>
-        <Button className="w-full" asChild>
-          <Link href={volverHref}>Volver</Link>
+        <Button className="w-full" onClick={volver}>
+          Volver
         </Button>
       </div>
     );
@@ -234,15 +230,6 @@ export function AgendarForm({
 
   return (
     <div className="space-y-4 md:max-w-xl">
-      <Button variant="ghost" size="sm" asChild>
-        <Link href={volverHref}>
-          <ArrowLeft className="size-4" /> Volver
-        </Link>
-      </Button>
-      <h1 className="text-2xl font-bold tracking-tight">
-        {reagendando ? "Reagendar cita" : "Agendar cita"}
-      </h1>
-
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
           <Label>Cliente</Label>

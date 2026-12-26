@@ -52,6 +52,7 @@ export const PANTALLAS_OFFLINE = [
   "/calculadora",
   "/config",
   "/estado-resultados",
+  "/notificaciones",
   "/clientes",
   "/clientes/nuevo",
   "/clientes/ver",

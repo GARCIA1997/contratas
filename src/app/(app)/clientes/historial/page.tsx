@@ -34,7 +34,6 @@ export default function HistorialClientePage() {
 
   return (
     <HistorialView
-      clienteId={historial.id}
       nombre={historial.nombre}
       eventos={historial.eventos.map((e) => ({
         ...e,

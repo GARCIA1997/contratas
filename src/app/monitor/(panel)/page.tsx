@@ -46,7 +46,9 @@ function Kpi(props: {
       </div>
       <div className="flex items-center justify-between pt-2">
         <span className="font-label-xs text-label-xs text-on-surface-variant">{props.pie}</span>
-        <Sparkline valores={props.serie} clase={props.color} />
+        <span className="hidden sm:block">
+          <Sparkline valores={props.serie} clase={props.color} />
+        </span>
       </div>
     </div>
   );
@@ -95,8 +97,8 @@ export default async function ResumenPage({ searchParams }: { searchParams: { ra
 
   return (
     <>
-      {/* Sub-header */}
-      <div className="flex flex-col justify-between gap-space-sm rounded-xl bg-surface-container-low px-space-md py-space-sm lg:flex-row lg:items-center">
+      {/* Sub-header: en celular el título y el periodo ya están arriba. */}
+      <div className="hidden flex-col justify-between gap-space-sm rounded-xl bg-surface-container-low px-space-md py-space-sm lg:flex lg:flex-row lg:items-center">
         <div className="flex items-center gap-space-md">
           <div className="flex items-center gap-space-xs">
             <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-secondary" />
@@ -109,7 +111,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: { ra
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-space-sm sm:gap-3.5 lg:grid-cols-3 xl:grid-cols-6">
         <Kpi titulo="Usuarios activos" icono="group" valor={numero(k.usuariosActivos.valor)} cambio={k.usuariosActivos.cambio} pie="espacios con movimientos" serie={movs} color="text-secondary" />
         <Kpi titulo="Errores" icono="warning" valor={numero(k.errores.valor)} cambio={k.errores.cambio} invertido pie={`${tasaFallo.toFixed(2)}% de fallo`} serie={errs} color="text-tertiary" />
         <Kpi titulo="Movimientos" icono="sync_alt" valor={numero(k.movimientos.valor)} cambio={k.movimientos.cambio} pie="cobros, entregas, citas…" serie={movs} color="text-primary" />
@@ -119,8 +121,8 @@ export default async function ResumenPage({ searchParams }: { searchParams: { ra
       </div>
 
       {/* Actividad + Salud */}
-      <div className="grid grid-cols-1 items-start gap-space-lg xl:grid-cols-12">
-        <div className="flex flex-col rounded-xl bg-surface-container-low p-space-lg xl:col-span-8">
+      <div className="grid grid-cols-1 items-start gap-space-md sm:p-space-lg xl:grid-cols-12">
+        <div className="flex flex-col rounded-xl bg-surface-container-low p-space-md sm:p-space-lg xl:col-span-8">
           <div className="mb-space-md flex flex-col justify-between gap-space-md md:flex-row md:items-center">
             <div>
               <div className="flex items-center gap-space-xs">
@@ -172,10 +174,12 @@ export default async function ResumenPage({ searchParams }: { searchParams: { ra
               <span>Latencia BD: {r.salud.latenciaDb}ms</span>
             </div>
           </div>
-          <GraficaActividad serie={r.serie} porHora={porHora} />
+          <div className="overflow-x-auto">
+            <GraficaActividad serie={r.serie} porHora={porHora} />
+          </div>
         </div>
 
-        <div className="flex h-full flex-col justify-between rounded-xl bg-surface-container-low p-space-lg xl:col-span-4">
+        <div className="flex h-full flex-col justify-between rounded-xl bg-surface-container-low p-space-md sm:p-space-lg xl:col-span-4">
           <div>
             <div className="mb-1 flex items-center justify-between">
               <h2 className="font-headline-sm text-headline-sm text-on-surface">Salud del sistema</h2>
@@ -242,8 +246,8 @@ export default async function ResumenPage({ searchParams }: { searchParams: { ra
       </div>
 
       {/* Errores · Usuarios · Logins */}
-      <div className="grid grid-cols-1 items-start gap-space-lg xl:grid-cols-12">
-        <div className="flex flex-col rounded-xl bg-surface-container-low p-space-lg xl:col-span-5">
+      <div className="grid grid-cols-1 items-start gap-space-md sm:p-space-lg xl:grid-cols-12">
+        <div className="flex flex-col rounded-xl bg-surface-container-low p-space-md sm:p-space-lg xl:col-span-5">
           <div className="mb-space-md flex items-center justify-between">
             <div>
               <h2 className="font-headline-sm text-headline-sm text-on-surface">Errores recientes</h2>
@@ -262,7 +266,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: { ra
             <p className="py-6 text-center font-body-sm text-body-sm text-on-surface-variant">Sin errores en el periodo 🎉</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left">
+              <table className="tabla-apilada w-full text-left">
                 <thead>
                   <tr className="bg-surface-container-lowest font-label-xs text-label-xs uppercase tracking-wider text-outline">
                     <th className="rounded-l px-2.5 py-2">Hora</th>
@@ -277,18 +281,18 @@ export default async function ResumenPage({ searchParams }: { searchParams: { ra
                     const o = origenError(e.origen);
                     return (
                       <tr key={e.id} className="transition-colors hover:bg-surface-container/60">
-                        <td className="px-2.5 py-2.5 font-code-sm text-code-sm text-on-surface-variant">{hora(e.ultimo)}</td>
-                        <td className="px-2 py-2.5">
+                        <td data-etiqueta="Hora" className="px-2.5 py-2.5 font-code-sm text-code-sm text-on-surface-variant">{hora(e.ultimo)}</td>
+                        <td data-etiqueta="Origen" className="px-2 py-2.5">
                           <span className={`inline-flex rounded px-1.5 py-0.5 font-label-xs text-label-xs ${o.clase}`}>{o.etiqueta}</span>
                         </td>
-                        <td className="max-w-[170px] px-2 py-2.5">
+                        <td className="fila-titulo max-w-[170px] px-2 py-2.5">
                           <Link href={`/monitor/errores?rango=${rango}&id=${e.id}`} className="block truncate font-code-sm text-code-sm text-on-surface hover:text-primary">
                             {e.mensaje}
                           </Link>
                           <div className="truncate font-label-xs text-label-xs text-on-surface-variant">{e.url ?? "—"}</div>
                         </td>
-                        <td className="max-w-[90px] truncate px-2 py-2.5 font-code-sm text-code-sm text-on-surface-variant">{e.usuarios[0]}</td>
-                        <td className="px-2.5 py-2.5 text-right font-code-sm text-code-sm font-semibold text-error">{e.veces}x</td>
+                        <td data-etiqueta="Usuario" className="max-w-[90px] truncate px-2 py-2.5 font-code-sm text-code-sm text-on-surface-variant">{e.usuarios[0]}</td>
+                        <td data-etiqueta="Veces" className="px-2.5 py-2.5 text-right font-code-sm text-code-sm font-semibold text-error">{e.veces}x</td>
                       </tr>
                     );
                   })}
@@ -298,7 +302,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: { ra
           )}
         </div>
 
-        <div className="flex flex-col rounded-xl bg-surface-container-low p-space-lg xl:col-span-4">
+        <div className="flex flex-col rounded-xl bg-surface-container-low p-space-md sm:p-space-lg xl:col-span-4">
           <div className="mb-space-md flex items-center justify-between">
             <div>
               <h2 className="font-headline-sm text-headline-sm text-on-surface">Usuarios más activos</h2>
@@ -345,7 +349,7 @@ export default async function ResumenPage({ searchParams }: { searchParams: { ra
           </div>
         </div>
 
-        <div className="flex h-full flex-col justify-between rounded-xl bg-surface-container-low p-space-lg xl:col-span-3">
+        <div className="flex h-full flex-col justify-between rounded-xl bg-surface-container-low p-space-md sm:p-space-lg xl:col-span-3">
           <div>
             <div className="mb-1 flex items-center justify-between">
               <h2 className="font-headline-sm text-headline-sm text-on-surface">Inicios de sesión</h2>

@@ -83,6 +83,8 @@ export default async function WhatsAppPage({
   return (
     <>
       <RefrescoRapido activo={esperando || pruebaEnCurso} />
+      {/* En celular el número abierto es su propia pantalla (con "atrás" en la barra). */}
+      <div className={cn("flex flex-col gap-space-md lg:gap-space-lg", d && "hidden lg:flex")}>
       <Encabezado
         titulo="WhatsApp automático"
         subtitulo={`${panel.cuentas.length}/${MAX_CUENTAS} números · worker ${
@@ -141,7 +143,7 @@ export default async function WhatsAppPage({
             { valor: "BLOQUEADO", texto: "Bloqueados", cuenta: cuenta((c) => c.estado === "BLOQUEADO") },
           ]}
         />
-        <table className="w-full min-w-[820px] text-left font-body-sm text-body-sm">
+        <table className="tabla-apilada w-full min-w-[820px] text-left font-body-sm text-body-sm">
           <thead className="font-label-xs text-label-xs uppercase tracking-wider text-outline">
             <tr>
               <th className="py-1">Usuario</th>
@@ -156,25 +158,25 @@ export default async function WhatsAppPage({
           <tbody>
             {cuentasVisibles.map((c) => (
               <tr key={c.id} className={cn("border-t border-outline-variant/30", d?.cuenta.id === c.id && "bg-surface-container")}>
-                <td className="py-2">
+                <td className="fila-titulo py-2">
                   <Link className="text-primary hover:underline" href={`/monitor/whatsapp?cuenta=${c.id}${searchParams.q ? `&q=${encodeURIComponent(searchParams.q)}` : ""}${conexion ? `&conexion=${conexion}` : ""}`}>
                     {c.owner.nombre ?? c.owner.email}
                   </Link>
                   {!c.activo && <span className="ml-1 text-outline">(apagado por el usuario)</span>}
                 </td>
-                <td className="font-code-sm text-code-sm">{c.numero}</td>
-                <td>
+                <td data-etiqueta="Número" className="font-code-sm text-code-sm">{c.numero}</td>
+                <td data-etiqueta="Estado">
                   <Insignia estado={c.estado} pausada={c.pausadaPorAdmin || c.pausadaPorUsuario} />
                 </td>
-                <td className={cn(c.enviadosHoy > c.cupoDiario && "text-tertiary")}>
+                <td data-etiqueta="Hoy" className={cn(c.enviadosHoy > c.cupoDiario && "text-tertiary")}>
                   {c.enviadosHoy}/{c.cupoDiario}
                 </td>
-                <td>
+                <td data-etiqueta="Cola">
                   {c.pendientes}
                   {c.revisar > 0 && <span className="ml-1 text-tertiary">· {c.revisar} revisar</span>}
                 </td>
-                <td>{c.campana ? `${c.campana.estado.toLowerCase()}` : "—"}</td>
-                <td className="max-w-[260px] truncate text-on-surface-variant" title={c.ultimoError ?? ""}>
+                <td data-etiqueta="Campaña">{c.campana ? `${c.campana.estado.toLowerCase()}` : "—"}</td>
+                <td data-etiqueta="Último error" className="max-w-[260px] truncate text-on-surface-variant" title={c.ultimoError ?? ""}>
                   {c.ultimoError ?? "—"}
                 </td>
               </tr>
@@ -189,6 +191,7 @@ export default async function WhatsAppPage({
           </tbody>
         </table>
       </Tarjeta>
+      </div>
 
       {d && (
         <>
@@ -342,7 +345,7 @@ export default async function WhatsAppPage({
           {/* 7.4 Cola de salida */}
           {seccion === "cola" && (
             <Tarjeta className="gap-space-md overflow-x-auto">
-              <div className="flex flex-wrap gap-space-sm">
+              <div className="flex flex-col gap-space-sm md:flex-row md:flex-wrap">
                 <Chips
                   base="/monitor/whatsapp"
                   param="estado"
@@ -365,7 +368,7 @@ export default async function WhatsAppPage({
                   opciones={[{ valor: "", texto: "Todo tipo" }, ...Object.keys(TIPO).map((t) => ({ valor: t, texto: TIPO[t] }))]}
                 />
               </div>
-              <table className="w-full min-w-[900px] text-left font-body-sm text-body-sm">
+              <table className="tabla-apilada w-full min-w-[900px] text-left font-body-sm text-body-sm">
                 <thead className="font-label-xs text-label-xs uppercase tracking-wider text-outline">
                   <tr>
                     <th className="py-1">Destinatario</th>
@@ -404,28 +407,28 @@ export default async function WhatsAppPage({
                     })
                     .map((m) => (
                       <tr key={m.id} className="border-t border-outline-variant/30 align-top">
-                        <td className="py-2">
+                        <td className="fila-titulo py-2">
                           {m.destinatarioNombre}
                           <div className="font-code-sm text-code-sm text-outline">{m.telefono}</div>
                         </td>
-                        <td>{TIPO[m.tipo]}{cuotasDe(m)}</td>
-                        <td className={cn(m.estado === "FALLIDO" && "text-error", m.estado === "REVISAR" && "text-tertiary")}>
+                        <td data-etiqueta="Tipo">{TIPO[m.tipo]}{cuotasDe(m)}</td>
+                        <td data-etiqueta="Estado" className={cn(m.estado === "FALLIDO" && "text-error", m.estado === "REVISAR" && "text-tertiary")}>
                           {ESTADO_MSG[m.estado]}
                           {m.envio?.conPresentacion && <div className="text-outline">con presentación</div>}
                           {m.envioId && (porEnvio.get(m.envioId) ?? 0) > 1 && (
                             <div className="text-outline">{porEnvio.get(m.envioId)} avisos en un solo mensaje</div>
                           )}
                         </td>
-                        <td>{fechaHora((m.envio?.enviadoEn ?? m.programadoPara).toISOString())}</td>
-                        <td>
+                        <td data-etiqueta="Programado / enviado">{fechaHora((m.envio?.enviadoEn ?? m.programadoPara).toISOString())}</td>
+                        <td data-etiqueta="Acuse">
                           {["FALLIDO", "REVISAR"].includes(m.estado) ? (
                             <span className="text-error">no entregado</span>
                           ) : (
                             <Acuse ack={m.envio?.ack ?? null} />
                           )}
                         </td>
-                        <td className="max-w-[240px] text-on-surface-variant">{m.motivo ?? ""}</td>
-                        <td className="whitespace-nowrap">
+                        <td data-etiqueta="Motivo" className="max-w-[240px] text-on-surface-variant">{m.motivo ?? ""}</td>
+                        <td className="fila-acciones whitespace-nowrap">
                           {(m.texto || m.envio?.texto) && (
                             <details>
                               <summary className="cursor-pointer text-primary">Ver texto</summary>
@@ -434,7 +437,7 @@ export default async function WhatsAppPage({
                               </pre>
                             </details>
                           )}
-                          <div className="mt-1 flex gap-1">
+                          <div className="mt-1 flex flex-wrap gap-1">
                             {["PENDIENTE", "FALLIDO", "REVISAR"].includes(m.estado) && (
                               <BotonAccion cuerpo={{ accion: "cancelar_mensaje", mensajeId: m.id }} texto="Cancelar" />
                             )}
@@ -512,7 +515,7 @@ export default async function WhatsAppPage({
                     <KpiSimple titulo="Enviados" icono="send" valor={`${d.campana.enviados}/${d.campana.total}`} pie={`faltan ${d.campana.faltan} · ~${Math.ceil(d.campana.faltan / 30)} días`} />
                     <KpiSimple titulo="Rampa" icono="trending_up" valor="20 → 30 / día" pie="sube tras 3 días con envíos sin incidentes" />
                   </div>
-                  <div className="flex gap-space-xs">
+                  <div className="flex flex-wrap gap-space-xs">
                     {d.campana.estado === "ACTIVA" ? (
                       <BotonAccion cuerpo={{ accion: "campana", campanaId: d.campana.id, operacion: "pausar" }} texto="Pausar" icono="pause" />
                     ) : (
@@ -544,7 +547,7 @@ export default async function WhatsAppPage({
               <span className="font-body-sm text-body-sm text-on-surface-variant">
                 Recibos: se generan al guardar el cobro (no tiene corridas). Despachador: cada 5 s. Recordatorios: cada hora. Latido: cada 30 s. Limpieza: al arrancar y diario a las 3:00.
               </span>
-              <table className="w-full min-w-[640px] text-left font-body-sm text-body-sm">
+              <table className="tabla-apilada w-full min-w-[640px] text-left font-body-sm text-body-sm">
                 <thead className="font-label-xs text-label-xs uppercase tracking-wider text-outline">
                   <tr>
                     <th className="py-1">Proceso</th>
@@ -557,11 +560,11 @@ export default async function WhatsAppPage({
                 <tbody>
                   {d.procesos.map((p) => (
                     <tr key={p.id} className="border-t border-outline-variant/30">
-                      <td className="py-1.5">{p.proceso}</td>
-                      <td>{fechaHora(p.inicio.toISOString())}</td>
-                      <td>{p.fin ? `${((p.fin.getTime() - p.inicio.getTime()) / 1000).toFixed(1)} s` : "en curso"}</td>
-                      <td className={cn(p.ok === false && "text-error")}>{p.ok === null ? "—" : p.ok ? "OK" : p.error}</td>
-                      <td>{p.procesados}</td>
+                      <td className="fila-titulo py-1.5">{p.proceso}</td>
+                      <td data-etiqueta="Inicio">{fechaHora(p.inicio.toISOString())}</td>
+                      <td data-etiqueta="Duración">{p.fin ? `${((p.fin.getTime() - p.inicio.getTime()) / 1000).toFixed(1)} s` : "en curso"}</td>
+                      <td data-etiqueta="Resultado" className={cn(p.ok === false && "text-error")}>{p.ok === null ? "—" : p.ok ? "OK" : p.error}</td>
+                      <td data-etiqueta="Procesados">{p.procesados}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -573,10 +576,10 @@ export default async function WhatsAppPage({
           {seccion === "bitacora" && (
             <Tarjeta className="gap-1">
               {d.bitacora.map((b) => (
-                <div key={b.id} className="flex gap-space-sm border-t border-outline-variant/30 py-1.5 font-body-sm text-body-sm">
-                  <span className="w-36 shrink-0 text-outline">{fechaHora(b.creadoEn.toISOString())}</span>
-                  <span className={cn("w-44 shrink-0", b.tipo.startsWith("alerta") || b.tipo.startsWith("error") ? "text-error" : "text-on-surface")}>{b.tipo}</span>
-                  <span className="truncate text-on-surface-variant">
+                <div key={b.id} className="flex flex-col gap-x-space-sm border-t border-outline-variant/30 py-1.5 font-body-sm text-body-sm md:flex-row">
+                  <span className="shrink-0 text-outline md:w-36">{fechaHora(b.creadoEn.toISOString())}</span>
+                  <span className={cn("shrink-0 md:w-44", b.tipo.startsWith("alerta") || b.tipo.startsWith("error") ? "text-error" : "text-on-surface")}>{b.tipo}</span>
+                  <span className="break-words text-on-surface-variant md:truncate">
                     {b.actor ? `${b.actor} · ` : ""}
                     {b.detalle ? JSON.stringify(b.detalle) : ""}
                   </span>
