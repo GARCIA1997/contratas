@@ -5,7 +5,7 @@ import { HttpError } from "@/lib/session";
 import { saldoActual } from "@/lib/services/deudores";
 import { registrarBitacora } from "./bitacora";
 import { normalizarTelefono } from "./telefono";
-import { GASTA_CUPO, LATIDO_MAX_MS, MOTIVO_SIN_CONFIRMACION, PRIORIDAD } from "./reglas";
+import { GASTA_CUPO, LATIDO_MAX_MS, MOTIVO_SIN_CONFIRMACION, MOTIVO_SIN_WHATSAPP, PRIORIDAD, VISIBLE_EN_MONITOR } from "./reglas";
 import { ajustesDe, type AjustesEnvio } from "./ajustes-envio";
 import { RECONEXIONES_ALERTA, eventosDeSesion } from "./sesion-alertas";
 
@@ -479,11 +479,17 @@ export async function panelWhatsApp(cuentaSeleccionada?: string) {
       const [enviadosHoy, pendientes, fallidosHoy, revisar, campana, recibosFallidos] = await Promise.all([
         prisma.envioWhatsApp.count({ where: { cuentaId: c.id, enviadoEn: { gte: hoy }, ...GASTA_CUPO } }),
         prisma.mensajeWhatsApp.count({ where: { cuentaId: c.id, estado: "PENDIENTE" } }),
-        prisma.mensajeWhatsApp.count({ where: { cuentaId: c.id, estado: "FALLIDO", actualizadoEn: { gte: hoy } } }),
+        prisma.mensajeWhatsApp.count({ where: { cuentaId: c.id, estado: "FALLIDO", actualizadoEn: { gte: hoy }, ...VISIBLE_EN_MONITOR } }),
         prisma.mensajeWhatsApp.count({ where: { cuentaId: c.id, estado: "REVISAR" } }),
         prisma.campanaWhatsApp.findFirst({ where: { cuentaId: c.id }, orderBy: { iniciadaEn: "desc" } }),
         prisma.mensajeWhatsApp.count({
-          where: { cuentaId: c.id, tipo: "RECIBO", estado: "FALLIDO", actualizadoEn: { gte: new Date(Date.now() - 48 * 3600_000) } },
+          where: {
+            cuentaId: c.id,
+            tipo: "RECIBO",
+            estado: "FALLIDO",
+            actualizadoEn: { gte: new Date(Date.now() - 48 * 3600_000) },
+            ...VISIBLE_EN_MONITOR,
+          },
         }),
       ]);
       return { ...c, enviadosHoy, pendientes, fallidosHoy, revisar, campana, recibosFallidos };
@@ -588,12 +594,15 @@ async function detalleCuenta(cuentaId: string) {
     await Promise.all([
       prisma.envioWhatsApp.groupBy({ by: ["tipo"], where: { cuentaId, enviadoEn: { gte: hoy } }, _count: true }),
       // Por MENSAJE, igual que la tabla de la cola: los avisos que salieron
-      // juntos (varias cuotas en un recordatorio) cuentan como uno.
+      // juntos (varias cuotas en un recordatorio) cuentan como uno. El AND es
+      // VISIBLE_EN_MONITOR en SQL.
       prisma.$queryRaw<{ estado: string; n: bigint }[]>`
         SELECT estado::text AS estado, COUNT(DISTINCT COALESCE("envioId", id))::bigint AS n
-        FROM "MensajeWhatsApp" WHERE "cuentaId" = ${cuentaId} GROUP BY estado`,
+        FROM "MensajeWhatsApp" WHERE "cuentaId" = ${cuentaId}
+          AND (estado = 'FALLIDO' AND tipo <> 'PRUEBA' AND motivo LIKE ${`%${MOTIVO_SIN_WHATSAPP}`}) IS NOT TRUE
+        GROUP BY estado`,
       prisma.mensajeWhatsApp.findMany({
-        where: { cuentaId },
+        where: { cuentaId, ...VISIBLE_EN_MONITOR },
         orderBy: { actualizadoEn: "desc" },
         take: 300,
         include: { envio: { select: { ack: true, enviadoEn: true, texto: true, conPresentacion: true } } },

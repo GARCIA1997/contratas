@@ -1,4 +1,4 @@
-import type { TipoMensajeWhatsApp } from "@prisma/client";
+import type { Prisma, TipoMensajeWhatsApp } from "@prisma/client";
 
 /**
  * Reglas de envío del WhatsApp automático (docs/whatsapp.md, sección 5).
@@ -203,3 +203,21 @@ export function antesDeEnviar(
   if (ahora - ultimoUso > INACTIVIDAD_PARA_CALENTAR_MS) return "calentar";
   return "listo";
 }
+
+/** Final del motivo con el que el worker marca FALLIDO a un número sin cuenta de WhatsApp. */
+export const MOTIVO_SIN_WHATSAPP = "no tiene WhatsApp";
+
+/**
+ * Mensajes que muestra y cuenta el monitor: todos menos los fallidos porque
+ * el número no tiene WhatsApp (dato del cliente, no una falla del envío). Las
+ * pruebas sí se ven: el administrador busca ahí su resultado. `motivo: null`
+ * va explícito porque en SQL negar un LIKE sobre null descarta el renglón.
+ */
+export const VISIBLE_EN_MONITOR = {
+  OR: [
+    { estado: { not: "FALLIDO" } },
+    { tipo: "PRUEBA" },
+    { motivo: null },
+    { motivo: { not: { endsWith: MOTIVO_SIN_WHATSAPP } } },
+  ],
+} satisfies Prisma.MensajeWhatsAppWhereInput;
