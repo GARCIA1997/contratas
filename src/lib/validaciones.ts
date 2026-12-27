@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { aMediodiaUTC } from "@/lib/hoy";
 
 /**
  * `id` opcional generado por el cliente: lo manda la cola offline al crear
@@ -130,7 +131,7 @@ export const deudorSchema = z.object({
 });
 
 export const abonoSchema = z.object({
-  fecha: z.string().min(1),
+  fecha: z.string().min(1).transform(aMediodiaUTC),
   monto: z.number().positive("El abono debe ser mayor a 0"),
   notas: z.string().trim().max(500).optional().nullable(),
 });
