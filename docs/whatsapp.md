@@ -140,7 +140,7 @@ Además: `cancelado`, `fallido`, `revisar` (quedó en `enviando` y el worker se 
 Insertar siempre con `ON CONFLICT (claveDedupe) DO NOTHING`.
 
 ### Teléfonos
-Normalizar a E.164 (`+52…`) al guardar y al comparar. Resolver el JID con `onWhatsApp()` antes del primer envío a un número. Si no tiene WhatsApp, el mensaje pasa a `fallido` con motivo y no se reintenta.
+Normalizar a E.164 (`+52…`) al guardar y al comparar. Resolver el JID con `onWhatsApp()` antes del primer envío a un número. Si no tiene WhatsApp, el mensaje pasa a `fallido` con motivo y no se reintenta. El monitor no lo muestra ni lo cuenta como fallo (salvo los mensajes de prueba): es un dato del cliente, no una falla del envío.
 
 ---
 

@@ -11,7 +11,7 @@ import type { Boom } from "@hapi/boom";
 import pino from "pino";
 import { prisma } from "@/lib/prisma";
 import { registrarBitacora } from "@/lib/whatsapp-auto/bitacora";
-import { antesDeEnviar, MOTIVO_SIN_ACUSE } from "@/lib/whatsapp-auto/reglas";
+import { antesDeEnviar, MOTIVO_SIN_ACUSE, MOTIVO_SIN_WHATSAPP } from "@/lib/whatsapp-auto/reglas";
 import { jidDe, normalizarTelefono, telefonoDeJid } from "@/lib/whatsapp-auto/telefono";
 import { authDesdeBD, borrarSesion } from "./auth-bd";
 import { procesarEntrantes } from "./respuestas";
@@ -463,7 +463,7 @@ export class Sesion {
     const sock = this.sock;
     if (!sock || !this.conectada) throw new Error("Connection Closed");
     const jid = await this.resolverJid(sock, telefono);
-    if (!jid) throw new SinWhatsApp(`${telefono} no tiene WhatsApp`);
+    if (!jid) throw new SinWhatsApp(`${telefono} ${MOTIVO_SIN_WHATSAPP}`);
     const enviado = await sock.sendMessage(jid, { text: texto });
     this.ultimoUso = Date.now();
     return enviado?.key.id ?? null;
