@@ -24,6 +24,7 @@ import { cn, formatMoneda } from "@/lib/utils";
 import { enqueue } from "@/lib/offline/queue";
 import { syncDeudores } from "@/lib/offline/sync";
 import { rutas } from "@/lib/rutas";
+import { anclarFechaCliente } from "@/lib/fechas";
 import { hoyISO } from "@/lib/hoy";
 import { soltarGuardia } from "@/lib/guardia-salida";
 import { useCerrarHacia } from "@/lib/use-navegacion";
@@ -51,7 +52,7 @@ type DeudorUI = {
 };
 
 function fecha(iso: string) {
-  return format(new Date(iso), "d MMM yyyy", { locale: es });
+  return format(anclarFechaCliente(iso), "d MMM yyyy", { locale: es });
 }
 
 export function DeudorDetalle({
@@ -80,14 +81,15 @@ export function DeudorDetalle({
       nombre: deudor.nombre,
       deudaInicial: deudor.deudaInicial,
       saldoActual: saldo,
-      ultimoAbono: ultimo ? { fecha: new Date(ultimo.fecha), monto: ultimo.monto } : null,
+      ultimoAbono: ultimo ? { fecha: anclarFechaCliente(ultimo.fecha), monto: ultimo.monto } : null,
     })
   );
 
   const [monto, setMonto] = useState("");
-  const [fechaAbono, setFechaAbono] = useState(
-    hoyISO()
-  );
+  // Solo guarda la fecha si se eligió a mano. "Hoy" se calcula al momento:
+  // la app instalada puede quedar abierta de un día para otro.
+  const [fechaElegida, setFechaElegida] = useState<string | null>(null);
+  const fechaAbono = fechaElegida ?? hoyISO();
   const [notas, setNotas] = useState("");
   const { errores, mostrar, limpiar } = useErrores();
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +134,7 @@ export function DeudorDetalle({
       }
       setMonto("");
       setNotas("");
+      setFechaElegida(null);
       await soltarGuardia();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo registrar el abono");
@@ -248,7 +251,7 @@ export function DeudorDetalle({
                 <CampoMonto id="monto" grande placeholder="0" value={monto} onChange={setMonto} />
               </Campo>
               <Campo id="fecha" label="Fecha">
-                <FechaInput id="fecha" value={fechaAbono} onChange={setFechaAbono} />
+                <FechaInput id="fecha" value={fechaAbono} onChange={setFechaElegida} />
               </Campo>
               <Campo id="notas" label="Notas">
                 <Input id="notas" value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Opcional" />

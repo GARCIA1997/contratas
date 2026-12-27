@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { FechaInput } from "@/components/ui/fecha-input";
 import { Label } from "@/components/ui/label";
 import { useErrores } from "@/lib/use-errores";
+import { anclarFechaCliente } from "@/lib/fechas";
 import { cn } from "@/lib/utils";
 import { errorEntero, soloErrores } from "@/lib/validar-captura";
 import { confirmar } from "@/lib/dialogo";
@@ -168,7 +169,7 @@ export function CobranzaPanel({
       nivel: n,
       nombre,
       saldo,
-      ultimoAbono: ultimoAbono ? new Date(ultimoAbono) : null,
+      ultimoAbono: ultimoAbono ? anclarFechaCliente(ultimoAbono) : null,
       deudaDesde: new Date(estado.deudaDesde),
       hoy: new Date(),
     });
