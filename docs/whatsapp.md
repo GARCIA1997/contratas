@@ -160,6 +160,7 @@ Normalizar a E.164 (`+52…`) al guardar y al comparar. Resolver el JID con `onW
 - **Horario:** cualquier día y hora.
 - **Cupo:** cuentan en los 100 pero **nunca se bloquean** por el cupo.
 - **Ráfagas:** los recibos salen con **10–30 s al azar** entre cada uno, con espaciado propio: no esperan detrás de un recordatorio.
+- **Primer recibo a un cliente nuevo:** si el número nunca le ha escrito y el cliente tampoco (Baileys no tiene su `tctoken`), el recibo se cancela con el motivo `MOTIVO_PRIMER_RECIBO` y la pantalla del cobro pide mandarlo a mano. Desde el día siguiente salen solos. Motivo: WhatsApp desvinculó un número dos veces justo al mandar un primer recibo (21 y 31-dic-2026). Solo aplica a recibos; ver `primer-recibo.ts`.
 - **Desmarcar una cuota:** si el recibo sigue `pendiente`, se cancela. Si ya salió, no se envía corrección; queda en el monitor como "recibo de cobro revertido".
 - **Abonos al deudor: exactamente igual que los cobros de cuotas.** Mismo interruptor de "recibos automáticos", recibo generado en la transacción de `agregarAbono`, clave `recibo:{Idempotency-Key}`, cualquier día y hora, agrupación de 5 s, espaciado en ráfagas y fecha de captura. Si el abono se elimina antes de que salga el recibo, se cancela; si ya salió, queda en el monitor como revertido. El abono también reinicia el contador de 15 días del recordatorio (5.3).
 
@@ -463,6 +464,8 @@ Conexiones, desconexiones, QR generados, pausas, paros, envíos, errores y alert
 ### Parche de Baileys
 
 `worker/whatsapp/patches/baileys+7.0.0-rc14.patch` (lo aplica `patch-package` en el `npm ci`; si no aplica, el build falla). Cambia **todos** los NACK de mensajes entrantes por un ack normal: los que no se pueden descifrar (llaves faltantes u otro error, tras pedir reenvío), los `msmsg`, los que fallan al procesarse y los de remitentes ignorados. El worker no usa mensajes entrantes y un NACK deja la stanza pendiente: el servidor la reenvía en cada reconexión y corta el stream cada 50 minutos con `Stream Errored (ack)` (pasó del 19 al 20 de noviembre: un corte cada 50 min durante casi un día, hasta que se amplió el parche). En 6.7.x el parche también regresaba el ack de cada mensaje entrante que Baileys quitó en 6.7.20 ([issue #1910](https://github.com/WhiskeySockets/Baileys/issues/1910)); Baileys 7 ya lo manda. Al subir de versión de Baileys hay que revisar si sigue haciendo falta.
+
+`libsignal+6.0.0.patch`: libsignal imprimía en consola la sesión completa, con llaves privadas, cada vez que la cerraba o abría. El parche quita esos mensajes.
 
 **Versión de WhatsApp Web:** el worker la lee de `web.whatsapp.com` (`fetchLatestWaWebVersion`) y solo si falla usa la que publica Baileys en GitHub; se guarda una hora y, si WhatsApp rechaza la conexión con **405**, se vuelve a consultar en la siguiente reconexión. Con solo la de GitHub, el 30-nov las dos cuentas estuvieron ~13 h en 405 hasta que Baileys actualizó su archivo.
 

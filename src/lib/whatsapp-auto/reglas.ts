@@ -171,6 +171,9 @@ export const MOTIVO_SIN_CONFIRMACION = "Marcado como enviado sin confirmación d
 
 export const MOTIVO_SIN_ACUSE = "WhatsApp no confirmó la recepción: revisa el chat antes de reenviar";
 
+/** Recibo que el worker no manda solo (ver primer-recibo.ts). La pantalla del cobro lo reconoce por este texto. */
+export const MOTIVO_PRIMER_RECIBO = "Primer mensaje a este cliente: mándalo a mano";
+
 /** Un ENVIANDO más viejo que esto significa que el worker murió a medio envío. */
 export const ENVIANDO_ABANDONADO_MS = 5 * 60 * 1000;
 

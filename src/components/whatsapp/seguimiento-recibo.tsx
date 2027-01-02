@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CircleCheck, CircleX, Loader2, Smartphone } from "lucide-react";
 import { db } from "@/lib/offline/db";
+import { MOTIVO_PRIMER_RECIBO } from "@/lib/whatsapp-auto/reglas";
 import { useReciboAutomatico } from "@/lib/whatsapp-auto/use-recibo-automatico";
 
 /**
@@ -158,6 +159,17 @@ export function SeguimientoRecibo({
       <Aviso tono="ok" icono={<CircleCheck className="size-4" />}>
         Enviado por WhatsApp.
       </Aviso>
+    );
+  }
+  if (fase.motivo === MOTIVO_PRIMER_RECIBO) {
+    return (
+      <div className="space-y-2">
+        <Aviso tono="neutro" icono={<Smartphone className="size-4" />}>
+          <span className="font-semibold">Envía tú este recibo.</span> Es el primer mensaje a este cliente y
+          mandarlo solo puede desconectar tu WhatsApp. A partir de mañana sus recibos salen solos.
+        </Aviso>
+        {botonManual}
+      </div>
     );
   }
   return (
