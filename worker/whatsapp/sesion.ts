@@ -5,6 +5,7 @@ import makeWASocket, {
   fetchLatestWaWebVersion,
   isJidStatusBroadcast,
   makeCacheableSignalKeyStore,
+  type ReachoutTimelockState,
   type WASocket,
 } from "baileys";
 import type { Boom } from "@hapi/boom";
@@ -193,10 +194,25 @@ export class Sesion {
   private async alActualizarConexion(
     sock: WASocket,
     modo: ModoInicio,
-    u: Partial<{ connection: string; qr: string; lastDisconnect: { error?: Error } }>
+    u: Partial<{
+      connection: string;
+      qr: string;
+      lastDisconnect: { error?: Error };
+      reachoutTimeLock: ReachoutTimelockState;
+    }>
   ) {
     // Un socket viejo que se cierra tarde no debe tumbar al nuevo.
     if (this.sock !== sock) return;
+    if (u.reachoutTimeLock) {
+      // WhatsApp limita (o deja de limitar) los mensajes a contactos nuevos.
+      // Suele llegar justo antes de un 401: sin esto no se sabía el motivo.
+      const { isActive, enforcementType, timeEnforcementEnds } = u.reachoutTimeLock;
+      await registrarBitacora({
+        cuentaId: this.cuentaId,
+        tipo: isActive ? "restriccion_contactos_nuevos" : "restriccion_levantada",
+        detalle: { tipo: enforcementType ?? null, hasta: timeEnforcementEnds?.toISOString() ?? null },
+      });
+    }
     if (u.qr) {
       if (modo === "qr") {
         await prisma.cuentaWhatsApp.update({
@@ -467,6 +483,22 @@ export class Sesion {
     const enviado = await sock.sendMessage(jid, { text: texto });
     this.ultimoUso = Date.now();
     return enviado?.key.id ?? null;
+  }
+
+  /**
+   * ¿Esta persona ya le ha escrito a este número? WhatsApp entrega un "token
+   * de contacto" (`tctoken`) de cada chat con respuesta; Baileys lo guarda por
+   * LID y lo borra al caducar (unas 4 semanas). Si no tiene WhatsApp se
+   * contesta que sí: `enviar` lo reporta como siempre.
+   */
+  async tieneConversacion(telefono: string): Promise<boolean> {
+    const sock = this.sock;
+    if (!sock || !this.conectada) throw new Error("Connection Closed");
+    const jid = await this.resolverJid(sock, telefono);
+    if (!jid) return true;
+    const id = (await sock.signalRepository.lidMapping.getLIDForPN(jid)) ?? jid;
+    const guardados = await sock.authState.keys.get("tctoken", [id]);
+    return Boolean(guardados[id]?.token?.length);
   }
 
   private async resolverJid(sock: WASocket, telefono: string): Promise<string | null> {

@@ -7,6 +7,7 @@ import { saldoActual } from "@/lib/services/deudores";
 import { registrarBitacora, ultimaVinculacion } from "@/lib/whatsapp-auto/bitacora";
 import {
   GASTA_CUPO,
+  MOTIVO_PRIMER_RECIBO,
   RECIBO_VIGENCIA_MS,
   cupoPresentacion,
   recibosListosEn,
@@ -15,6 +16,7 @@ import {
   espaciadoMs,
   esTransaccional,
 } from "@/lib/whatsapp-auto/reglas";
+import { primerReciboAMano } from "@/lib/whatsapp-auto/primer-recibo";
 import { ajustesDe } from "@/lib/whatsapp-auto/ajustes-envio";
 import { SUFIJO_ENTREGA } from "@/lib/whatsapp-auto/recibos";
 import { unirRecibos } from "@/lib/whatsapp-auto/unir-recibos";
@@ -35,6 +37,7 @@ import { marcarEnvioRechazado, marcarRestringida, SinWhatsApp, type Sesion } fro
  *    promedio los primeros días de un número);
  *  - horario 9–19 para todo menos recibos y confirmaciones;
  *  - espaciado aleatorio entre mensajes;
+ *  - el primer recibo a alguien sin conversación previa se deja para mandarlo a mano;
  *  - "a lo más una vez": se marca ENVIANDO antes de mandar.
  * Lo que se arma al enviar se revalida contra la BD en ese momento (monto
  * vigente, cuota ya pagada, teléfono cambiado).
@@ -197,6 +200,11 @@ async function intentarUno(
   // La confirmación de baja y la prueba del monitor no llevan la presentación.
   const conPresentacion =
     !yaPresentado && !esPresentacion && primero.tipo !== "CONFIRMACION_BAJA" && primero.tipo !== "PRUEBA";
+  const validosIds = armado.validos.map((m) => m.id);
+  if (conPresentacion && primero.tipo === "RECIBO") {
+    const r = await apartarPrimerRecibo(sesion, telefono, validosIds, ahora);
+    if (r !== "enviar") return r;
+  }
   const texto = conPresentacion
     ? `${lineaPresentacion(nombreApp, cuenta.owner.nombre)}\n\n${armado.texto}`
     : armado.texto;
@@ -205,11 +213,10 @@ async function intentarUno(
   try {
     waMensajeId = await sesion.enviar(telefono, texto);
   } catch (e) {
-    await alFallar(cuenta.id, armado.validos.map((m) => m.id), e);
+    await alFallar(cuenta.id, validosIds, e);
     return "error";
   }
 
-  const validosIds = armado.validos.map((m) => m.id);
   await prisma.$transaction(async (tx) => {
     const envio = await tx.envioWhatsApp.create({
       data: {
@@ -270,6 +277,32 @@ async function intentarUno(
   }
   if (esPresentacion) proximaPresentacion.set(cuenta.id, Date.now() + espaciadoMs("PRESENTACION"));
   return "enviado";
+}
+
+/** Deja a mano el primer recibo a alguien sin conversación previa; si no aplica, se envía. */
+async function apartarPrimerRecibo(
+  sesion: Sesion,
+  telefono: string,
+  ids: string[],
+  ahora: Date
+): Promise<"enviar" | "nada_enviado_reintentar" | "error"> {
+  try {
+    const aMano = await primerReciboAMano({
+      cuentaId: sesion.cuentaId,
+      telefono,
+      tieneConversacion: () => sesion.tieneConversacion(telefono),
+      ahora,
+    });
+    if (!aMano) return "enviar";
+  } catch (e) {
+    await alFallar(sesion.cuentaId, ids, e);
+    return "error";
+  }
+  await prisma.mensajeWhatsApp.updateMany({
+    where: { id: { in: ids } },
+    data: { estado: "CANCELADO", motivo: MOTIVO_PRIMER_RECIBO },
+  });
+  return "nada_enviado_reintentar";
 }
 
 function familiaDe(m: { tipo: TipoMensajeWhatsApp; claveDedupe: string }): "recibo" | "cuota" | "unico" {
